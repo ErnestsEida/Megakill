@@ -1,4 +1,4 @@
-# Megakill — Alpha 0.3.0
+# REDLINE — Alpha 0.3.0
 
 Fast arena FPS built with **Godot 4.7.2** (GDScript). It's greybox only: the early alphas answer "do moving and killing feel good?"
 
