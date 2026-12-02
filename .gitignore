@@ -1,0 +1,6 @@
+.godot/
+/build/
+/tools/godot/
+*.tmp
+# exported builds are ~110 MB (over GitHub's 100 MB file limit); keep notes, not binaries
+/exports/**/*.exe

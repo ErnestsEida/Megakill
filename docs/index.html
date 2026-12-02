@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MEGAKILL: fast, bloody arena FPS</title>
+<meta name="description" content="MEGAKILL is a fast, bloody, style-driven arena FPS. Dash, slide, grapple and parry through endless rounds of demons. Free alpha for Windows, macOS and Linux.">
+<meta property="og:title" content="MEGAKILL">
+<meta property="og:description" content="Fast, bloody, style-driven arena FPS. Free alpha.">
+<meta property="og:image" content="assets/hero.jpg">
+<meta name="theme-color" content="#0b0505">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="nav">
+  <a class="brand" href="#top">MEGAKILL</a>
+  <nav>
+    <a href="#features">Features</a>
+    <a href="#gallery">Gallery</a>
+    <a href="#bestiary">Bestiary</a>
+    <a href="#controls">Controls</a>
+    <a href="#changelog">Changelog</a>
+    <a class="nav-cta" href="#download">Download</a>
+  </nav>
+</header>
+
+<main id="top">
+
+  <!-- ============================================================ HERO -->
+  <section class="hero">
+    <img class="hero-bg" src="assets/hero.jpg" alt="">
+    <div class="hero-shade"></div>
+    <div class="hero-inner">
+      <p class="kicker">Free alpha · v0.3.0</p>
+      <h1 class="title" data-text="MEGAKILL">MEGAKILL</h1>
+      <p class="tagline">A fast, bloody, style-driven arena FPS. Dash, slide, grapple and parry your way through endless rounds of demons, and do it with <em>style</em>.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#download">Download free</a>
+        <a class="btn btn-ghost" href="#changelog">What's new in 0.3.0</a>
+      </div>
+      <ul class="hero-stats">
+        <li><strong>5</strong> weapons · 10 variants</li>
+        <li><strong>13</strong> enemy types + elites</li>
+        <li><strong>3</strong> bosses · 3 maps</li>
+        <li><strong>∞</strong> rounds</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ============================================================ FEATURES -->
+  <section id="features" class="section">
+    <h2 class="section-title"><span>01</span>Built for speed</h2>
+    <div class="features">
+      <article class="feature">
+        <h3>Movement is a weapon</h3>
+        <p>Dash, slide, slide-jump, wall-jump, ground-slam and slam-bounce. Your speed carries between moves. Chain them together and the arena turns into a racetrack.</p>
+      </article>
+      <article class="feature">
+        <h3>Parry everything</h3>
+        <p>Punch projectiles back at their owners, counter glowing melee attacks, punch coins into enemies' heads, or punch your own shotgun blast for a projectile boost.</p>
+      </article>
+      <article class="feature">
+        <h3>Grapple &amp; Knuckleblaster</h3>
+        <p>The hook yanks small enemies to you and pulls you to big ones. The second arm launches enemies into the air and breaks shields.</p>
+      </article>
+      <article class="feature">
+        <h3>Five weapons, ten variants</h3>
+        <p>Revolver (Piercer, Marksman coins, Sharpshooter), Shotgun (Core Eject, Sawblade), Nailgun, Railcannon (Tesla) and Rocket Launcher (Freeze, Cannonball). They interact: shoot cores, freeze rockets, chain coins.</p>
+      </article>
+      <article class="feature">
+        <h3>Style is everything</h3>
+        <p>Rank from <b>D</b>RAB to <b>S</b>AVAGE with a spoken announcer. Keep using one weapon and it goes stale and pays less style, so switch it up.</p>
+      </article>
+      <article class="feature">
+        <h3>Endless roguelite rounds</h3>
+        <p>Pick 1 of 3 upgrades every 5 rounds, fight a boss, spend your style at the Blood Market, then take the portal to the next map. Arenas change shape between rounds, and the game scales forever.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ============================================================ GALLERY -->
+  <section id="gallery" class="section">
+    <h2 class="section-title"><span>02</span>Gallery</h2>
+    <div class="gallery">
+      <figure class="g-wide"><img src="assets/elites.jpg" alt="Elite enemies with health bars, damage numbers and the style meter" loading="lazy"><figcaption>Elites stack modifiers as the rounds climb</figcaption></figure>
+      <figure><img src="assets/brute_king.jpg" alt="The Brute King boss raising his hammer" loading="lazy"><figcaption>The Brute King</figcaption></figure>
+      <figure><img src="assets/hell_pit.jpg" alt="Hell Pit map: basalt islands over a lava sea" loading="lazy"><figcaption>Hell Pit</figcaption></figure>
+      <figure><img src="assets/foundry.jpg" alt="Foundry map with raised pillar field" loading="lazy"><figcaption>Foundry: pillar field layout</figcaption></figure>
+      <figure><img src="assets/enemies.jpg" alt="Summoner, Mortar and a Swarmer pack" loading="lazy"><figcaption>Summoner, Mortar, Swarmers</figcaption></figure>
+      <figure class="g-wide"><img src="assets/shop.jpg" alt="The Blood Market shop screen" loading="lazy"><figcaption>The Blood Market: spend style, not money</figcaption></figure>
+    </div>
+  </section>
+
+  <!-- ============================================================ BESTIARY -->
+  <section id="bestiary" class="section">
+    <h2 class="section-title"><span>03</span>Bestiary</h2>
+    <div class="bestiary">
+      <div class="beasts">
+        <h3>13 enemy types</h3>
+        <ul class="tags">
+          <li>Husk</li><li>Swarmer</li><li>Spitter</li><li>Leaper</li><li>Drone</li><li>Gunner</li><li>Bloater</li>
+          <li>Brute</li><li>Shieldbearer</li><li>Sentry</li><li>Phantom</li><li>Mortar</li><li>Summoner</li>
+        </ul>
+        <h3>Elite modifiers</h3>
+        <ul class="tags tags-elite">
+          <li>Giant</li><li>Tiny</li><li>Swift</li><li>Armored</li><li>Vampiric</li><li>Volatile</li><li>Regenerating</li>
+          <li>Shielded</li><li>Berserk</li><li>Splitting</li><li>Frenzied</li><li>Burning</li><li>Sandy</li><li>Empowered +N</li>
+        </ul>
+      </div>
+      <div class="bosses">
+        <h3>Bosses, every 5th round</h3>
+        <div class="boss"><b>The Mirror</b><span>A rival that dashes, slides, wall-jumps, and shoots coins and shotguns, just like you.</span></div>
+        <div class="boss"><b>The Brute King</b><span>Hammer combos, double shockwaves, and a crowd of husks when he's angry.</span></div>
+        <div class="boss"><b>The High Priest</b><span>Orb barrages and a laser cross. Break the totems before you can hurt it.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ DOWNLOAD -->
+  <section id="download" class="section download">
+    <h2 class="section-title"><span>04</span>Download</h2>
+    <p class="lead">Free. No install, no account: download, unzip, play. Latest release: <b>v0.3.0 alpha</b>.</p>
+    <div class="dl-grid">
+      <!-- TODO: replace the href placeholders with the GitHub release asset URLs, e.g.
+           https://github.com/<user>/<repo>/releases/latest/download/Megakill_Windows.zip -->
+      <a class="dl" id="download-windows" href="#TODO-WINDOWS-DOWNLOAD-URL">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.1 10.4 4v7.1H3V5.1Zm0 13.8 7.4 1.1v-7H3v5.9ZM11.3 3.9 21 2.5v8.6h-9.7V3.9Zm0 16.2 9.7 1.4v-8.5h-9.7v7.1Z"/></svg>
+        <span class="dl-os">Windows</span>
+        <span class="dl-meta">64-bit · .exe</span>
+      </a>
+      <a class="dl" id="download-macos" href="#TODO-MACOS-DOWNLOAD-URL">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.2-1.7-3-1.9-3.6-2-1.5-.2-3 .9-3.8.9-.8 0-2-.9-3.3-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.8-1.1-2.9-4.3ZM13.9 5.3c.7-.9 1.2-2 1-3.2-1 .1-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.2.1 2.3-.6 3.1-1.5Z"/></svg>
+        <span class="dl-os">macOS</span>
+        <span class="dl-meta">Universal · .zip</span>
+      </a>
+      <a class="dl" id="download-linux" href="#TODO-LINUX-DOWNLOAD-URL">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c-2.2 0-3.6 1.9-3.6 4.6 0 1.4.4 2.4.2 3.3-.3 1.2-1.9 2.6-2.8 4.4-.8 1.6-1 3.3-.3 4.2-.9.3-1.7.9-1.5 1.7.3 1 2.5.8 3.9 1.4 1.3.5 2.4.6 3.2-.1.6.2 1.3.2 1.8 0 .8.7 1.9.6 3.2.1 1.4-.6 3.6-.4 3.9-1.4.2-.8-.6-1.4-1.5-1.7.7-.9.5-2.6-.3-4.2-.9-1.8-2.5-3.2-2.8-4.4-.2-.9.2-1.9.2-3.3C15.6 3.9 14.2 2 12 2Zm-1.3 3.6c.4 0 .7.5.7 1.1s-.3 1-.7 1-.7-.5-.7-1 .3-1.1.7-1.1Zm2.6 0c.4 0 .7.5.7 1.1s-.3 1-.7 1-.7-.5-.7-1 .3-1.1.7-1.1ZM12 8.5c.8 0 1.9.6 1.9 1s-1.1 1-1.9 1-1.9-.6-1.9-1 1.1-1 1.9-1Z"/></svg>
+        <span class="dl-os">Linux</span>
+        <span class="dl-meta">x86_64 · .zip</span>
+      </a>
+    </div>
+    <div class="reqs">
+      <div><b>Minimum</b> Vulkan- or OpenGL 3.3-capable GPU, 4 GB RAM, 200 MB disk</div>
+      <div><b>Recommended</b> Mouse + keyboard, a dedicated GPU, 120+ Hz monitor</div>
+    </div>
+  </section>
+
+  <!-- ============================================================ CONTROLS -->
+  <section id="controls" class="section">
+    <h2 class="section-title"><span>05</span>Controls</h2>
+    <p class="lead small">Default bindings. Every one can be rebound in Settings → Controls.</p>
+    <div class="controls">
+      <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Move</span></div>
+      <div><kbd>Space</kbd><span>Jump · wall-jump</span></div>
+      <div><kbd>Shift</kbd><span>Dash (dash + jump = dash-jump)</span></div>
+      <div><kbd>Ctrl</kbd><span>Slide · slam in the air</span></div>
+      <div><kbd>LMB</kbd><kbd>RMB</kbd><span>Fire · alt-fire</span></div>
+      <div><kbd>1</kbd>–<kbd>5</kbd><span>Weapons (press again = variant)</span></div>
+      <div><kbd>F</kbd><span>Punch · parry</span></div>
+      <div><kbd>E</kbd><span>Grappling hook</span></div>
+      <div><kbd>G</kbd><span>Switch arm</span></div>
+      <div><kbd>Esc</kbd><span>Pause · settings</span></div>
+    </div>
+  </section>
+
+  <!-- ============================================================ CHANGELOG -->
+  <section id="changelog" class="section">
+    <h2 class="section-title"><span>06</span>Changelog</h2>
+    <div class="changelog">
+
+      <details open>
+        <summary><span class="ver">v0.3.0</span><span class="date">2026-12-02</span><span class="sum">Grapple, second arm, weapon variants, bosses, shop</span><span class="badge">Latest</span></summary>
+        <div class="notes">
+          <h4>Movement &amp; arms</h4>
+          <ul>
+            <li><b>Grappling hook (E):</b> pulls light enemies to you, pulls you to heavy enemies, bosses and walls. Jump to release and keep your momentum.</li>
+            <li><b>Knuckleblaster (G switches arms):</b> heavy blast punch that launches enemies and breaks Shieldbearer guards.</li>
+            <li><b>Projectile boost:</b> punch right after a shotgun blast for about 4× damage. <b>Coin punch</b> sends a coin homing into an enemy's head.</li>
+            <li>A camera kick on parries, a speedometer, and the <b>BLITZ</b> style bonus for kills at speed.</li>
+          </ul>
+          <h4>Weapons</h4>
+          <ul>
+            <li>New variants: Revolver <b>Sharpshooter</b>, Shotgun <b>Sawblade</b>, Nailgun <b>Overheat</b>, Railcannon <b>Tesla</b>, Rocket <b>Cannonball</b>.</li>
+            <li>18 weapon-specific upgrade cards, plus interactions: beams detonate cores and frozen rockets, burning nails ignite explosives.</li>
+            <li><b>Weapon freshness:</b> overusing one weapon pays less style.</li>
+          </ul>
+          <h4>Enemies &amp; arenas</h4>
+          <ul>
+            <li><b>Bosses every 5th round:</b> The Mirror, The Brute King and The High Priest, each with three phases and boss music.</li>
+            <li>A <b>Sandy</b> elite modifier, health bars, a boss bar, damage numbers, hit-direction arcs and off-screen threat arrows.</li>
+            <li><b>Arenas reshape between rounds:</b> pillar fields, crushers, a flooding crypt and rising lava.</li>
+          </ul>
+          <h4>Run &amp; settings</h4>
+          <ul>
+            <li>The <b>Blood Market</b> shop at every portal, <b>5 difficulties</b>, local high scores, a <b>daily seeded run</b> and a <b>practice room</b>.</li>
+            <li>Dismemberment, blood that stays on walls and floors, a spoken style announcer, rising hit pitch, and slow motion on the last kill.</li>
+            <li>Key rebinding, crosshair options and graphics settings.</li>
+          </ul>
+        </div>
+      </details>
+
+      <details>
+        <summary><span class="ver">v0.2.0</span><span class="date">2026-11-29</span><span class="sum">13 animated enemies, elites, momentum</span></summary>
+        <div class="notes">
+          <ul>
+            <li><b>13 enemy types</b> with animated models and their own sounds: Husk, Swarmer, Spitter, Leaper, Drone, Gunner, Bloater, Brute, Shieldbearer, Sentry, Phantom, Mortar and Summoner.</li>
+            <li><b>Elite modifiers</b> (Giant, Tiny, Swift, Armored, Vampiric, Volatile, Regenerating, Shielded, Berserk, Splitting, Frenzied, Burning) that grow more common every round, with endless "Empowered" tiers.</li>
+            <li><b>Momentum:</b> dash-slide, slides keep their entry speed, slide-jumps scale with speed, and landing while holding slide continues the slide.</li>
+            <li><b>Ground slam nerf:</b> it needs real fall height to hurt anything.</li>
+            <li>Upgrade and portal every 5 rounds; a guaranteed weapon-unlock card while any weapon is locked.</li>
+          </ul>
+        </div>
+      </details>
+
+      <details>
+        <summary><span class="ver">v0.1.0</span><span class="date">2026-11-28</span><span class="sum">Roguelite rounds, 3 maps, 3 new weapons, music</span></summary>
+        <div class="notes">
+          <ul>
+            <li>A <b>main menu</b> with an animated 3D background and settings that save between sessions; the pause menu is now centred.</li>
+            <li><b>Roguelite round mode:</b> endless scaling rounds, 30 upgrades, a portal to the next map, and a run summary.</li>
+            <li><b>3 maps:</b> Foundry (expanded), Cathedral and Hell Pit.</li>
+            <li>Rebuilt weapon models with moving parts, and the <b>Nailgun</b>, <b>Railcannon</b> and <b>Rocket Launcher</b>.</li>
+            <li>A generated metal soundtrack and a rebuilt sound set.</li>
+          </ul>
+        </div>
+      </details>
+
+      <details>
+        <summary><span class="ver">v0.0.2</span><span class="date">2026-11-28</span><span class="sum">Shotgun, coins, Brute &amp; Drone</span></summary>
+        <div class="notes">
+          <ul>
+            <li>Weapon switching; revolver <b>Marksman</b> variant: toss coins and shoot them to ricochet into heads.</li>
+            <li><b>Shotgun</b> with an explosive core: shoot it for an airburst, or use it to rocket-jump.</li>
+            <li><b>Brute</b> (counterable swing, ground shockwave) and <b>Drone</b> (flying, explodes on death).</li>
+            <li>A 4-wave arena and new style bonuses.</li>
+          </ul>
+        </div>
+      </details>
+
+      <details>
+        <summary><span class="ver">v0.0.1</span><span class="date">2026-11-28</span><span class="sum">First playable</span></summary>
+        <div class="notes">
+          <ul>
+            <li>Movement kit: dash, slide, slide-jump, slam, slam-bounce, wall-jump.</li>
+            <li>Revolver (Piercer charge shot), punch and parry.</li>
+            <li>Husk and Spitter enemies, a 3-wave arena, the style meter, hard damage and healing from blood.</li>
+          </ul>
+        </div>
+      </details>
+
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <p><b>MEGAKILL</b> is a free fan-made alpha inspired by fast character-action shooters. Built with Godot 4.</p>
+  <p class="muted">Not affiliated with any other game or studio. All art, sound and music are original.</p>
+</footer>
+
+</body>
+</html>
