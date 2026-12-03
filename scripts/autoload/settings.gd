@@ -5,6 +5,7 @@ extends Node
 ##   gameplay: mouse_sens, fov, screen_shake (0..1.5), damage_numbers, show_speedometer, health_bars, difficulty (0..4, last pick)
 ##   audio:    master_volume, music_volume, sfx_volume (0..1)
 ##   crosshair: crosshair_style (0 cross, 1 dot, 2 circle, 3 cross+dot), crosshair_color (html), crosshair_size (0.5..2), crosshair_gap (0..20 px)
+##   multiplayer: player_name (String, max 16 chars), player_color (html)
 ##   video:    fullscreen, vsync, shadows (0 off, 1 low, 2 high), ssao, glow, fog, render_scale (0.5..1), fps_cap (0 = off)
 ## Key bindings: REBINDABLE actions; saved in the [bindings] section, applied on top of Game's defaults.
 ##   get_bindings(action) -> Array[InputEvent], set_binding(action, slot, event) (swaps conflicts),
@@ -40,6 +41,9 @@ const DEFAULTS := {
 	"fog": true,
 	"render_scale": 1.0,
 	"fps_cap": 0,
+	"player_name": "",           # empty = auto (OS user name or PLAYER)
+	"player_color": "#e0201a",   # html colour of the player's visor / name tag
+	"last_ip": "",               # last direct-IP join
 }
 const BUSES := {"master_volume": "Master", "music_volume": "Music", "sfx_volume": "SFX"}
 const GRAPHICS_KEYS := ["shadows", "ssao", "glow", "fog", "render_scale", "fps_cap"]
@@ -97,6 +101,29 @@ func set_value(key: String, value: Variant, save_now := true) -> void:
 	if save_now:
 		save()
 	changed.emit(key, value)
+
+# ------------------------------------------------------------------ multiplayer identity
+const NAME_MAX := 16
+const PLAYER_COLORS := ["#e0201a", "#ff8a1e", "#ffd23a", "#4ce06a", "#2fd6e0", "#3a7bff", "#b45cff", "#ff5cc8"]
+
+## Cleaned player name: settings value, else the OS user name, else "PLAYER".
+func player_name() -> String:
+	var n := clean_name(str(get_value("player_name", "")))
+	if n == "":
+		n = clean_name(OS.get_environment("USERNAME"))
+	if n == "":
+		n = clean_name(OS.get_environment("USER"))
+	return n if n != "" else "PLAYER"
+
+static func clean_name(n: String) -> String:
+	var out := ""
+	for ch in n.strip_edges():
+		if ch.unicode_at(0) >= 32 and ch not in ["[", "]", "{", "}", "\\", "\""]:
+			out += ch
+	return out.substr(0, NAME_MAX).strip_edges()
+
+func player_color() -> Color:
+	return Color.from_string(str(get_value("player_color", "#e0201a")), Color(0.88, 0.13, 0.1))
 
 func reset_to_defaults() -> void:
 	values = DEFAULTS.duplicate()

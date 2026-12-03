@@ -25,6 +25,7 @@ var _leap_time := 0.9
 var _waves_left := 0
 var _charge_dir := Vector3.FORWARD
 var _charge_hit := false
+var _charge_hits: Array = []
 var _hammer: Node3D
 var _crown_mat: StandardMaterial3D
 var _impact := 0.0
@@ -108,10 +109,24 @@ func _build_visual(bm: StandardMaterial3D, hm: StandardMaterial3D) -> void:
 func _on_step(_s: int) -> void:
 	snd("step", -2.0, "")
 	bsnd("land", -6.0, "")
-	if player != null:
-		var d := player.global_position.distance_to(global_position)
+	var lp: Node = Game.player   # runs on every peer (puppets animate too)
+	if lp != null and is_instance_valid(lp):
+		var d: float = lp.global_position.distance_to(global_position)
 		if d < 16.0:
-			player.add_trauma(0.08 * (1.0 - d / 16.0))
+			lp.add_trauma(0.08 * (1.0 - d / 16.0))
+
+## Impact feedback on every peer: sound, burst, and camera shake for the local player.
+func _quake(at: Vector3, vol: float, trauma: float, burst := 0, dir := Vector3.UP, spread := 80.0) -> void:
+	if not net_puppet:
+		EnemyNet.event(self, "_quake", [at, vol, trauma, burst, dir, spread])
+	_impact = 1.0
+	bsnd("boss_slam", vol, "brute_slam")
+	if burst > 0:
+		Mk.burst(get_tree().current_scene, at, Color(0.8, 0.7, 0.6), burst, 10.0 + burst * 0.08, 0.15, 0.6, dir, spread)
+	var lp: Node = Game.player
+	if trauma > 0.0 and lp != null and is_instance_valid(lp):
+		var d: float = (lp.global_position - global_position).length()
+		lp.add_trauma(trauma if trauma < 0.5 else clampf(1.0 - d / 35.0, 0.0, 1.0) * trauma)
 
 # ------------------------------------------------------------------ AI
 func _on_phase(n: int) -> void:
@@ -133,7 +148,11 @@ func _raise_husks(count: int) -> void:
 			h = HUSK.new()
 			h.position = pos
 			scene.add_child(h)
-		Mk.burst(scene, pos + Vector3.UP, Color(1.0, 0.4, 0.1), 20, 6.0, 0.1, 0.5, Vector3.UP, 120.0, -5.0)
+		EnemyNet.event(self, "_summon_fx", [pos])
+		_summon_fx(pos)
+
+func _summon_fx(pos: Vector3) -> void:
+	Mk.burst(get_tree().current_scene, pos + Vector3.UP, Color(1.0, 0.4, 0.1), 20, 6.0, 0.1, 0.5, Vector3.UP, 120.0, -5.0)
 
 func _boss_ai(delta: float, to_p: Vector3, dist: float) -> Vector3:
 	_slam_cd -= delta
@@ -176,17 +195,16 @@ func _boss_ai(delta: float, to_p: Vector3, dist: float) -> Vector3:
 		"swing":
 			if not _swing_hit and state_time > 0.08:
 				_swing_hit = true
-				_impact = 1.0
 				var fwd := -global_basis.z
-				var tp := player.global_position - global_position
-				if tp.length() < SWING_RANGE + 1.0 and fwd.dot(Vector3(tp.x, 0, tp.z).normalized()) > 0.1 and absf(tp.y) < 3.5:
-					hurt_player(SWING_DAMAGE, "brute_king")
-					player.add_impulse(fwd * 14.0 + Vector3.UP * 6.0)
+				for pl in EnemyNet.players_alive():   # co-op: the swing hits whoever is in front
+					var tp: Vector3 = pl.global_position - global_position
+					if tp.length() < SWING_RANGE + 1.0 and fwd.dot(Vector3(tp.x, 0, tp.z).normalized()) > 0.1 and absf(tp.y) < 3.5:
+						EnemyNet.hurt(self, pl, SWING_DAMAGE, "brute_king")
+						pl.add_impulse(fwd * 14.0 + Vector3.UP * 6.0)
 				if _combo_left <= 1:
 					# combo finisher: overhead smash makes a small shockwave
 					_shockwave(global_position + fwd * 2.5, 14.0)
-				bsnd("boss_slam", -2.0, "brute_slam")
-				player.add_trauma(0.25)
+				_quake(global_position, -2.0, 0.25)
 			if state_time > atk(0.45):
 				_combo_left -= 1
 				if _combo_left > 0:
@@ -217,8 +235,7 @@ func _boss_ai(delta: float, to_p: Vector3, dist: float) -> Vector3:
 				if _waves_left > 0:
 					_waves_left -= 1
 					_shockwave(global_position, 30.0)
-					bsnd("boss_slam", 0.0, "brute_slam")
-					_impact = 1.0
+					_quake(global_position, 0.0, 0.0)
 					state_time = 0.0
 				else:
 					_slam_cd = randf_range(5.0, 7.0) / (1.0 + 0.25 * (phase - 1))
@@ -229,22 +246,23 @@ func _boss_ai(delta: float, to_p: Vector3, dist: float) -> Vector3:
 			_charge_dir = dir_p
 			if state_time >= atk(0.9):
 				_charge_hit = false
+				_charge_hits.clear()
 				_set_state("charge")
-				bsnd("boss_roar", 0.0, "brute_swing")
+				bsnd("boss_roar", 0.0, "brute_swing", true)
 			return Vector3.ZERO
 		"charge":
-			if not _charge_hit and player != null and not player.dead:
-				var tp := player.global_position - global_position
+			for pl in EnemyNet.players_alive():   # co-op: trample every player in the path (once each)
+				if pl in _charge_hits:
+					continue
+				var tp: Vector3 = pl.global_position - global_position
 				if Vector2(tp.x, tp.z).length() < 2.2 and absf(tp.y) < 3.0:
 					_charge_hit = true
-					hurt_player(CHARGE_DAMAGE, "brute_king")
-					player.add_impulse(_charge_dir * 20.0 + Vector3.UP * 8.0)
+					_charge_hits.append(pl)
+					EnemyNet.hurt(self, pl, CHARGE_DAMAGE, "brute_king")
+					pl.add_impulse(_charge_dir * 20.0 + Vector3.UP * 8.0)
 			if state_time > 0.15 and is_on_wall():
 				# slammed into a wall: dazed and vulnerable
-				_impact = 1.0
-				bsnd("boss_slam", 2.0, "brute_slam")
-				Mk.burst(get_tree().current_scene, global_position + Vector3.UP * 2.0 + _charge_dir * 1.2, Color(0.8, 0.7, 0.6), 40, 10.0, 0.15, 0.6, -_charge_dir, 70.0)
-				player.add_trauma(0.4)
+				_quake(global_position + Vector3.UP * 2.0 + _charge_dir * 1.2, 2.0, 0.4, 40, -_charge_dir, 70.0)
 				damage_taken_mult = _base_dtm * 1.5
 				_set_state("dazed")
 				return Vector3.ZERO
@@ -284,23 +302,17 @@ func _start_leap() -> void:
 	ground_marker(_leap_to, 3.0, atk(0.7) + _leap_time, Color(1.0, 0.2, 0.05))
 
 func _land() -> void:
-	_impact = 1.0
 	_shockwave(global_position, 30.0)
-	bsnd("boss_slam", 4.0, "brute_slam")
-	Mk.burst(get_tree().current_scene, global_position + Vector3.UP * 0.3, Color(0.8, 0.7, 0.6), 50, 14.0, 0.2, 0.7, Vector3.UP, 80.0)
-	if player != null:
-		var tp := player.global_position - global_position
+	_quake(global_position + Vector3.UP * 0.3, 4.0, 0.7, 50)
+	for pl in EnemyNet.players_alive():   # co-op: landing on anyone hurts them
+		var tp: Vector3 = pl.global_position - global_position
 		if Vector2(tp.x, tp.z).length() < 3.2 and absf(tp.y) < 2.5:
-			hurt_player(SHOCK_DAMAGE, "brute_king")
-		player.add_trauma(clampf(1.0 - tp.length() / 35.0, 0.0, 1.0) * 0.7)
+			EnemyNet.hurt(self, pl, SHOCK_DAMAGE, "brute_king")
 	_set_state("leap_recover")
 
 func _shockwave(pos: Vector3, max_r: float) -> void:
-	var sw: Node3D = SHOCKWAVE.new()
-	sw.damage = dmg(SHOCK_DAMAGE)
-	sw.max_radius = max_r
-	sw.position = Vector3(pos.x, ground_y(pos) + 0.05, pos.z)
-	get_tree().current_scene.add_child(sw)
+	EnemyNet.shockwave({"damage": dmg(SHOCK_DAMAGE), "max_radius": max_r,
+		"position": Vector3(pos.x, ground_y(pos) + 0.05, pos.z)})
 
 func is_parryable() -> bool:
 	return state == "swing_windup" and state_time > atk(0.7 if _combo_left > 1 else 0.85) * 0.45

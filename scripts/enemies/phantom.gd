@@ -10,17 +10,7 @@ const BLINK_MIN := 8.0
 const BLINK_MAX := 14.0
 
 ## Slow orb that steers toward the player for a while (still a normal parryable projectile).
-class HomingOrb extends "res://scripts/combat/projectile.gd":
-	var turn_rate := 1.8
-	var homing_time := 2.6
-
-	func _physics_process(delta: float) -> void:
-		if not player_owned and homing_time > 0.0 and Game.player != null and not Game.player.dead:
-			homing_time -= delta
-			var target: Vector3 = Game.player.global_position + Vector3.UP * 1.0
-			var desired: Vector3 = (target - global_position).normalized() * velocity.length()
-			velocity = velocity.lerp(desired, clampf(turn_rate * delta, 0.0, 1.0))
-		super._physics_process(delta)
+const HomingOrb := preload("res://scripts/enemies/homing_orb.gd")
 
 var _blink_cd := 2.0
 var _evade_cd := 0.0
@@ -145,13 +135,9 @@ func _fire() -> void:
 	var target := player.global_position + Vector3.UP * 1.0
 	var base_dir := (target - from).normalized()
 	for a in [-22.0, 22.0]:
-		var orb := HomingOrb.new()
-		orb.velocity = base_dir.rotated(Vector3.UP, deg_to_rad(a)) * ORB_SPEED
-		orb.damage = dmg(ORB_DAMAGE)
-		orb.radius = 0.3
-		orb.color = Color(0.45, 0.85, 1.0)
-		orb.position = from
-		get_tree().current_scene.add_child(orb)
+		EnemyNet.projectile({"velocity": base_dir.rotated(Vector3.UP, deg_to_rad(a)) * ORB_SPEED,
+			"damage": dmg(ORB_DAMAGE), "radius": 0.3, "color": Color(0.45, 0.85, 1.0), "position": from,
+			"target_peer": EnemyNet.peer_of(player)}, "res://scripts/enemies/homing_orb.gd")
 	snd("attack", 0.0, "enemy_shoot")
 
 ## Teleport to a free floor spot 8-14 m from the player with line of sight.
@@ -188,13 +174,19 @@ func _blink() -> bool:
 		var los := PhysicsRayQueryParameters3D.create(pos + Vector3.UP * 1.6, player.camera.global_position, Mk.LAYER_WORLD)
 		if not space.intersect_ray(los).is_empty():
 			continue
-		_blink_fx(global_position)
-		global_position = pos
-		velocity = Vector3.ZERO
-		_blink_fx(pos)
-		_fade = 0.0
+		EnemyNet.event(self, "_net_blink", [global_position, pos])
+		_net_blink(global_position, pos)
 		return true
 	return false
+
+## Teleport (host decides, puppets mirror it so the move snaps instead of sliding).
+func _net_blink(from: Vector3, to: Vector3) -> void:
+	_blink_fx(from)
+	global_position = to
+	velocity = Vector3.ZERO
+	_net_buf.clear()
+	_blink_fx(to)
+	_fade = 0.0
 
 func _blink_fx(at: Vector3) -> void:
 	Mk.burst(get_tree().current_scene, at + Vector3.UP * body_height * 0.5, Color(0.5, 0.85, 1.0), 22, 5.0, 0.07, 0.45, Vector3.UP, 180.0, 0.0)
@@ -207,7 +199,7 @@ func _blink_fx(at: Vector3) -> void:
 func take_damage(info: Dictionary) -> void:
 	super.take_damage(info)
 	# evasive blink after taking a hit (not mid-windup so the attack stays punishable)
-	if not dead and state == "chase" and _evade_cd <= 0.0 and randf() < 0.35:
+	if not dead and not net_puppet and state == "chase" and _evade_cd <= 0.0 and randf() < 0.35:
 		_evade_cd = 4.0
 		_blink()
 
@@ -241,3 +233,10 @@ func _animate(delta: float) -> void:
 		rig.pose_pair("shoulder", Vector3(110.0 * k, 0, 10.0 * k))
 		rig.pose("spine", Vector3(-15.0 * k, 0, 0))
 	rig.apply(delta)
+
+# ---------------------------------------------------------------- LAN co-op (0.4.0)
+func snd(kind: String, volume_db := 0.0, fallback := "") -> void:
+	EnemyNet.snd(self, kind, volume_db, fallback)
+
+func _net_snd(kind: String, volume_db: float, fallback: String) -> void:
+	EnemyNet.play_snd(self, kind, volume_db, fallback)

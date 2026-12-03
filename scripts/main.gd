@@ -13,6 +13,7 @@ const HUSK := preload("res://scripts/enemies/husk.gd")
 const SPITTER := preload("res://scripts/enemies/spitter.gd")
 const BRUTE := preload("res://scripts/enemies/brute.gd")
 const DRONE := preload("res://scripts/enemies/drone.gd")
+const NET_SESSION := preload("res://scripts/net/net_session.gd")
 
 var map: Node3D
 var level: Node3D            # alias of `map` for older code/tests
@@ -21,6 +22,7 @@ var style: Node
 var hud: CanvasLayer
 var director: Node
 var practice_panel: Node = null
+var net_session: Node = null   # LAN co-op only
 
 func _ready() -> void:
 	# Launched directly (F5 in the editor, autotest, --shots): start a run in place.
@@ -41,6 +43,10 @@ func _ready() -> void:
 	player.name = "Player"
 	var spawn: Transform3D = map.get_player_spawn()
 	player.position = spawn.origin
+	if Net.in_game:
+		player.owner_peer = Net.local_id()
+		player.player_name = Net.local_name
+		player.position = NET_SESSION.spawn_offset(spawn, Net.slot_of(Net.local_id()))
 	add_child(player)
 	player.set_view_yaw(spawn.basis.get_euler().y)
 	Run.apply_to_player(player)
@@ -65,6 +71,11 @@ func _ready() -> void:
 	var menus := MENUS.new()
 	add_child(menus)
 
+	if Net.in_game:
+		net_session = NET_SESSION.new()
+		net_session.main = self
+		add_child(net_session)   # builds the remote players
+
 	Events.run_ended.connect(_on_run_ended)
 	Music.play(map.music_track, 1.5)
 	Events.map_loaded.emit(map.map_name)
@@ -72,6 +83,10 @@ func _ready() -> void:
 		practice_panel = PRACTICE_PANEL.new()
 		practice_panel.main = self
 		add_child(practice_panel)
+	elif Net.in_game:
+		Net.report_scene_ready()
+		if Net.is_host():
+			net_session.start_when_ready(director)   # clients mirror the host's director
 	elif "--no-rounds" not in OS.get_cmdline_user_args():
 		director.begin()
 

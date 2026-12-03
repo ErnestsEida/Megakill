@@ -37,7 +37,7 @@ func _physics_process(delta: float) -> void:
 	var to := from + velocity * delta
 	var q := PhysicsRayQueryParameters3D.create(from, to, Mk.LAYER_WORLD)
 	if not get_world_3d().direct_space_state.intersect_ray(q).is_empty():
-		Mk.burst(get_tree().current_scene, from, Color(1.0, 0.8, 0.3), 5, 3.0, 0.04, 0.2)
+		WeaponNet.burst(from, Color(1.0, 0.8, 0.3), 5, 3.0, 0.04, 0.2)
 		queue_free()
 		return
 	global_position = to
@@ -81,7 +81,7 @@ func _punched_tick(delta: float) -> void:
 	var q := PhysicsRayQueryParameters3D.create(from, to, Mk.LAYER_WORLD | Mk.LAYER_HITBOX)
 	q.collide_with_areas = true
 	var res := get_world_3d().direct_space_state.intersect_ray(q)
-	Mk.tracer(get_tree().current_scene, from, to, Color(1.0, 0.85, 0.3), 0.04, 0.12)
+	WeaponNet.tracer(from, to, Color(1.0, 0.85, 0.3), 0.04, 0.12)
 	if res.is_empty():
 		global_position = to
 		_mesh.rotate_y(40.0 * delta)
@@ -108,7 +108,7 @@ func hit(damage: float, chain := 0) -> void:
 	var scene := get_tree().current_scene
 	var origin := global_position
 	Sfx.play_at("coin_hit", origin, 2.0, 0.05 + chain * 0.0)
-	Mk.flash_light(scene, origin, Color(1.0, 0.9, 0.4), 5.0, 5.0, 0.12)
+	WeaponNet.flash(origin, Color(1.0, 0.9, 0.4), 5.0, 5.0, 0.12)
 	Game.hitstop(0.03)
 
 	# 1) chain to another airborne coin
@@ -122,7 +122,7 @@ func hit(damage: float, chain := 0) -> void:
 			best = d
 			next_coin = c
 	if next_coin != null:
-		Mk.tracer(scene, origin, next_coin.global_position, Color(1.0, 0.85, 0.3), 0.05, 0.15)
+		WeaponNet.tracer(origin, next_coin.global_position, Color(1.0, 0.85, 0.3), 0.05, 0.15)
 		next_coin.hit(damage, chain + 1)
 		queue_free()
 		return
@@ -148,7 +148,7 @@ func hit(damage: float, chain := 0) -> void:
 				second = e
 	if target != null:
 		var hp_pos: Vector3 = target.head_position()
-		Mk.tracer(scene, origin, hp_pos, Color(1.0, 0.85, 0.3), 0.06, 0.18)
+		WeaponNet.tracer(origin, hp_pos, Color(1.0, 0.85, 0.3), 0.06, 0.18)
 		var amount := damage * Tuning.coin_damage_mult * (1.0 + Tuning.coin_chain_bonus * chain)
 		Events.style_event.emit("RICOSHOT" + (" x%d" % (chain + 1) if chain > 0 else ""), 90.0 + 60.0 * chain)
 		target.take_damage({"amount": amount, "point": hp_pos, "dir": (hp_pos - origin).normalized(),
@@ -157,12 +157,12 @@ func hit(damage: float, chain := 0) -> void:
 		# weapon card "Split Coins": also strike the next-nearest enemy
 		if second != null and is_instance_valid(second) and not second.dead and WeaponUpgrades.lv("rev_splitcoin") > 0:
 			var h2: Vector3 = second.head_position()
-			Mk.tracer(scene, origin, h2, Color(1.0, 0.85, 0.3), 0.05, 0.18)
+			WeaponNet.tracer(origin, h2, Color(1.0, 0.85, 0.3), 0.05, 0.18)
 			second.take_damage({"amount": amount * 0.75, "point": h2, "dir": (h2 - origin).normalized(),
 				"head": true, "source": "coin", "stagger": true,
 				"airborne": Game.player != null and Game.player.is_airborne()})
 	else:
-		Mk.tracer(scene, origin, origin + Vector3.UP * 30.0, Color(1.0, 0.85, 0.3), 0.05, 0.15)
+		WeaponNet.tracer(origin, origin + Vector3.UP * 30.0, Color(1.0, 0.85, 0.3), 0.05, 0.15)
 	queue_free()
 
 func _los(a: Vector3, b: Vector3) -> bool:

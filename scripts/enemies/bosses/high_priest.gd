@@ -14,84 +14,7 @@ const ORB_DAMAGE := 14.0
 const LASER_DAMAGE := 9.0
 const PILLAR_DAMAGE := 22.0
 
-## Totem: stationary pillar with a crystal on top (weak point). Shields the priest while alive.
-class Totem extends EnemyBase:
-	var priest: Node = null
-	var _beam: MeshInstance3D
-	var _beam_mat: StandardMaterial3D
-	var _rise := 0.0
-
-	func _init() -> void:
-		enemy_id = "totem"
-		max_hp = 5.0
-		body_height = 3.0
-		head_radius = 0.45
-		body_radius = 0.5
-		hit_radius = 0.55
-		move_speed = 0.0
-		stagger_immune = true
-		body_color = Color(0.3, 0.25, 0.35)
-		head_color = Color(0.7, 0.4, 1.0)
-
-	func _ready() -> void:
-		super._ready()
-		_head_mat.emission = Color(0.75, 0.45, 1.0)
-		_head_mat.emission_energy_multiplier = 2.0
-		_beam_mat = StandardMaterial3D.new()
-		_beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_beam_mat.albedo_color = Color(0.75, 0.45, 1.0, 0.55)
-		_beam_mat.emission_enabled = true
-		_beam_mat.emission = Color(0.75, 0.45, 1.0)
-		_beam_mat.emission_energy_multiplier = 3.0
-		_beam = MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.08, 0.08, 1.0)
-		_beam.mesh = bm
-		_beam.material_override = _beam_mat
-		_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		get_tree().current_scene.add_child(_beam)
-
-	func _build_visual(bm: StandardMaterial3D, hm: StandardMaterial3D) -> void:
-		var stone := Mk.mat(Color(0.25, 0.22, 0.28))
-		visual.add_child(Mk.box(Vector3(1.1, 0.3, 1.1), stone, Vector3(0, 0.15, 0)))
-		visual.add_child(Mk.box(Vector3(0.6, 2.2, 0.6), bm, Vector3(0, 1.35, 0)))
-		for i in 4:
-			var r := Mk.box(Vector3(0.75, 0.08, 0.75), Mk.mat(Color(0.6, 0.35, 0.9), 1.5), Vector3(0, 0.6 + i * 0.5, 0))
-			r.rotation_degrees.y = i * 22.5
-			visual.add_child(r)
-		var crystal := Mk.sphere(0.42, hm, Vector3(0, body_height - head_radius, 0))
-		crystal.scale = Vector3(0.8, 1.4, 0.8)
-		visual.add_child(crystal)
-
-	func knock_scale() -> float:
-		return 0.0
-
-	func _ai(delta: float, _to_p: Vector3, _dist: float) -> Vector3:
-		_rise = minf(1.0, _rise + delta * 1.5)
-		visual.position.y = -2.5 * (1.0 - _rise)
-		return Vector3.ZERO
-
-	func _process(delta: float) -> void:
-		super._process(delta)
-		if is_instance_valid(priest) and not priest.dead and _beam != null:
-			var a := global_position + Vector3.UP * (body_height - head_radius)
-			var b: Vector3 = priest.global_position + Vector3.UP * priest.body_height * 0.5
-			_beam.visible = true
-			_beam.global_position = (a + b) * 0.5
-			if a.distance_to(b) > 0.1:
-				_beam.look_at(b, Vector3.UP if absf((b - a).normalized().y) < 0.99 else Vector3.RIGHT)
-			_beam.scale = Vector3(1.0 + 0.3 * sin(Time.get_ticks_msec() * 0.01), 1.0, a.distance_to(b))
-		elif _beam != null:
-			_beam.visible = false
-
-	func die(info: Dictionary) -> void:
-		if is_instance_valid(_beam):
-			_beam.queue_free()
-		var p := priest
-		super.die(info)
-		if is_instance_valid(p) and p.has_method("on_totem_destroyed"):
-			p.on_totem_destroyed()
+const Totem := preload("res://scripts/enemies/bosses/priest_totem.gd")
 
 var totems: Array = []
 var _barrage_cd := 2.5
@@ -218,8 +141,8 @@ func _build_visual(bm: StandardMaterial3D, hm: StandardMaterial3D) -> void:
 
 # ------------------------------------------------------------------ totems / shield
 func _raise_totems(count: int) -> void:
-	if dead or player == null:
-		return
+	if dead or player == null or net_puppet:
+		return   # co-op: the host raises totems; they replicate and register with the puppet priest
 	var scene := get_tree().current_scene
 	var pts: Array = []
 	if Game.map != null and Game.map.has_method("get_spawn_points"):
@@ -250,6 +173,10 @@ func _raise_totems(count: int) -> void:
 		totems.append(t)
 	bsnd("summon", 0.0, "spawn")
 	Events.hud_message.emit("BREAK THE TOTEMS", 1.8)
+	_update_shield()
+
+## Puppet priest: a replicated totem appeared.
+func on_totem_raised() -> void:
 	_update_shield()
 
 func on_totem_destroyed() -> void:
@@ -312,7 +239,7 @@ func _boss_ai(delta: float, to_p: Vector3, dist: float) -> Vector3:
 			_update_lasers(delta, false)
 			if state_time >= atk(1.2):
 				_set_state("laser")
-				bsnd("boss_laser", 2.0, "laser_beam")
+				bsnd("boss_laser", 2.0, "laser_beam", true)
 			return Vector3.ZERO
 		"laser":
 			_update_lasers(delta, true)
@@ -363,11 +290,16 @@ func _blink() -> void:
 			continue
 		if not has_los_to_player(cand + Vector3.UP * 2.0):
 			continue
-		Mk.burst(get_tree().current_scene, global_position + Vector3.UP * 1.5, Color(0.75, 0.45, 1.0), 30, 6.0, 0.08, 0.5, Vector3.UP, 180.0, 0.0)
-		global_position = cand
-		Mk.burst(get_tree().current_scene, cand + Vector3.UP * 1.5, Color(0.75, 0.45, 1.0), 30, 6.0, 0.08, 0.5, Vector3.UP, 180.0, 0.0)
-		bsnd("teleport", -2.0, "spawn")
+		EnemyNet.event(self, "_net_blink", [global_position, cand])
+		_net_blink(global_position, cand)
 		return
+
+func _net_blink(from: Vector3, to: Vector3) -> void:
+	Mk.burst(get_tree().current_scene, from + Vector3.UP * 1.5, Color(0.75, 0.45, 1.0), 30, 6.0, 0.08, 0.5, Vector3.UP, 180.0, 0.0)
+	global_position = to
+	_net_buf.clear()
+	Mk.burst(get_tree().current_scene, to + Vector3.UP * 1.5, Color(0.75, 0.45, 1.0), 30, 6.0, 0.08, 0.5, Vector3.UP, 180.0, 0.0)
+	bsnd("teleport", -2.0, "spawn")
 
 func _barrage() -> void:
 	var from := head_position() + Vector3.UP * 0.2
@@ -380,15 +312,11 @@ func _barrage() -> void:
 	var homing := 2 if phase < 3 else 3
 	var base_dir := (player.global_position + Vector3.UP - from).normalized()
 	for i in homing:
-		var orb = PHANTOM.HomingOrb.new()
-		orb.velocity = base_dir.rotated(Vector3.UP, deg_to_rad(lerpf(-30.0, 30.0, i / maxf(homing - 1, 1)))) * ORB_SPEED
-		orb.damage = dmg(ORB_DAMAGE)
-		orb.radius = 0.35
-		orb.color = Color(1.0, 0.5, 0.9)
-		orb.position = from
-		get_tree().current_scene.add_child(orb)
+		EnemyNet.projectile({"velocity": base_dir.rotated(Vector3.UP, deg_to_rad(lerpf(-30.0, 30.0, i / maxf(homing - 1, 1)))) * ORB_SPEED,
+			"damage": dmg(ORB_DAMAGE), "radius": 0.35, "color": Color(1.0, 0.5, 0.9), "position": from,
+			"target_peer": EnemyNet.peer_of(player)}, "res://scripts/enemies/homing_orb.gd")
 	snd("attack", 0.0, "enemy_shoot")
-	Mk.flash_light(get_tree().current_scene, from, Color(0.85, 0.4, 1.0), 6.0, 10.0, 0.2)
+	flash(from, Color(0.85, 0.4, 1.0), 6.0, 10.0, 0.2)
 
 # ------------------------------------------------------------------ laser cross
 func _build_lasers() -> void:
@@ -417,9 +345,17 @@ func _start_laser() -> void:
 	_laser_center = global_position
 	_laser_center.y = ground_y(global_position)
 	_laser_angle = randf() * TAU
+	EnemyNet.event(self, "_net_laser", [_laser_center, _laser_angle, _laser_speed])
 	_lasers.visible = true
 	snd("windup", 2.0, "laser_charge")
-	bsnd("laser_charge", 0.0, "")
+	bsnd("laser_charge", 0.0, "", true)
+
+## Puppets: the host started a laser cross (geometry is then driven from state in _animate).
+func _net_laser(center: Vector3, angle: float, speed: float) -> void:
+	_laser_center = center
+	_laser_angle = angle
+	_laser_speed = speed
+	_lasers.visible = true
 
 func _update_lasers(delta: float, active: bool) -> void:
 	if active:
@@ -434,16 +370,22 @@ func _update_lasers(delta: float, active: bool) -> void:
 		mi.global_position = _laser_center + Vector3.UP * (0.9 if active else 0.08) + dir * length * 0.5
 		mi.look_at(mi.global_position + dir, Vector3.UP)
 		(_laser_mats[i] as StandardMaterial3D).albedo_color.a = 0.85 if active else 0.3 + 0.3 * _windup_glow
-	if not active or player == null or player.dead:
+	if not active or net_puppet:
 		return
 	_laser_tick -= delta
 	if _laser_tick > 0.0:
 		return
-	var pp := player.global_position
+	for pl in EnemyNet.players_alive():   # co-op: the beams sweep every player (host decides hits)
+		if _laser_hits(pl, length):
+			_laser_tick = 0.25
+			EnemyNet.hurt(self, pl, LASER_DAMAGE, "high_priest")
+
+func _laser_hits(pl: Node, length: float) -> bool:
+	var pp: Vector3 = pl.global_position
 	var rel := Vector3(pp.x - _laser_center.x, 0, pp.z - _laser_center.z)
 	var h := pp.y - _laser_center.y
 	if h > 1.6 or h < -1.0:
-		return    # jumped over (or below)
+		return false    # jumped over (or below)
 	for i in 4:
 		var a := _laser_angle + i * PI * 0.5
 		var dir := Vector3(cos(a), 0, sin(a))
@@ -454,9 +396,8 @@ func _update_lasers(delta: float, active: bool) -> void:
 			# walls block the beam
 			var q := PhysicsRayQueryParameters3D.create(_laser_center + Vector3.UP * 0.9, pp + Vector3.UP * 0.9, Mk.LAYER_WORLD)
 			if get_world_3d().direct_space_state.intersect_ray(q).is_empty():
-				_laser_tick = 0.25
-				hurt_player(LASER_DAMAGE, "high_priest")
-				return
+				return true
+	return false
 
 # ------------------------------------------------------------------ judgement pillars
 func _cast_pillars(count: int) -> void:
@@ -475,19 +416,23 @@ func _update_pillars(delta: float) -> void:
 		if pl["t"] <= 0.0 and not pl.get("done", false):
 			pl["done"] = true
 			var pos: Vector3 = pl["pos"]
-			var m := Mk.mat(Color(1.0, 0.9, 0.5, 0.7), 4.0, true)
-			var col := Mk.cylinder(1.6, 14.0, m, pos + Vector3.UP * 7.0)
-			col.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			get_tree().current_scene.add_child(col)
-			var tw := col.create_tween()
-			tw.tween_property(col, "scale", Vector3(0.1, 1.0, 0.1), 0.4)
-			tw.tween_callback(col.queue_free)
-			bsnd("boss_laser", -2.0, "explosion")
-			if player != null and not player.dead:
-				var d := Vector2(player.global_position.x - pos.x, player.global_position.z - pos.z).length()
-				if d < 1.8 and player.global_position.y - pos.y < 10.0:
-					hurt_player(PILLAR_DAMAGE, "high_priest")
+			EnemyNet.event(self, "_pillar_fx", [pos])
+			_pillar_fx(pos)
+			for pp in EnemyNet.players_alive():
+				var d := Vector2(pp.global_position.x - pos.x, pp.global_position.z - pos.z).length()
+				if d < 1.8 and pp.global_position.y - pos.y < 10.0:
+					EnemyNet.hurt(self, pp, PILLAR_DAMAGE, "high_priest")
 	_pillars = _pillars.filter(func(pl): return not pl.get("done", false))
+
+func _pillar_fx(pos: Vector3) -> void:
+	var m := Mk.mat(Color(1.0, 0.9, 0.5, 0.7), 4.0, true)
+	var col := Mk.cylinder(1.6, 14.0, m, pos + Vector3.UP * 7.0)
+	col.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	get_tree().current_scene.add_child(col)
+	var tw := col.create_tween()
+	tw.tween_property(col, "scale", Vector3(0.1, 1.0, 0.1), 0.4)
+	tw.tween_callback(col.queue_free)
+	bsnd("boss_laser", -2.0, "explosion")
 
 func die(info: Dictionary) -> void:
 	for t in totems:
@@ -506,6 +451,10 @@ func _exit_tree() -> void:
 func _animate(delta: float) -> void:
 	if rig == null:
 		return
+	if net_puppet and is_instance_valid(_lasers) and not _laser_meshes.is_empty():
+		_lasers.visible = state in ["laser_windup", "laser"]
+		if _lasers.visible:
+			_update_lasers(delta, state == "laser")
 	if _shield:
 		_shield.visible = shielded()
 		_shield.rotate_y(delta * 0.5)

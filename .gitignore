@@ -4,3 +4,7 @@
 *.tmp
 # exported builds are ~110 MB (over GitHub's 100 MB file limit); keep notes, not binaries
 /exports/**/*.exe
+
+# release zips (upload them to GitHub Releases instead)
+/exports/**/*.zip
+/exports/**/windows/

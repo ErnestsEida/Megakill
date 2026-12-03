@@ -162,7 +162,7 @@ func _fire() -> void:
 					per_enemy[e][1] = end
 			else:
 				if i % 3 == 0:
-					Mk.burst(scene(), end, Color(1.0, 0.8, 0.5), 3, 4.0, 0.035, 0.2, res["normal"], 40.0)
+					WeaponNet.burst(end, Color(1.0, 0.8, 0.5), 3, 4.0, 0.035, 0.2, res["normal"], 40.0)
 				if ricochet:
 					var n: Vector3 = res["normal"]
 					var d2 := dir.bounce(n).normalized()
@@ -176,9 +176,9 @@ func _fire() -> void:
 								per_enemy[e2] = [0.0, e2p, d2]
 							per_enemy[e2][0] += pellet * 0.5
 					if i % 2 == 0:
-						Mk.tracer(scene(), p0, e2p, Color(1.0, 0.6, 0.3), 0.015, 0.06)
+						WeaponNet.tracer(p0, e2p, Color(1.0, 0.6, 0.3), 0.015, 0.06)
 		if i % 2 == 0:
-			Mk.tracer(scene(), muzzle_pos(), end, Color(1.0, 0.75, 0.35), 0.02, 0.06)
+			WeaponNet.tracer(muzzle_pos(), end, Color(1.0, 0.75, 0.35), 0.02, 0.06)
 	for e in per_enemy:
 		if not is_instance_valid(e) or e.dead:
 			continue
@@ -197,6 +197,7 @@ func _throw_core() -> void:
 	c.velocity = fwd * Tuning.core_speed + Vector3.UP * 3.0 + player.velocity * 0.5
 	c.position = muzzle_pos()
 	scene().add_child(c)
+	WeaponNet.mirror(c, "res://scripts/combat/core.gd")
 	Sfx.play("core_throw", -2.0)
 
 func _fire_saw() -> void:
@@ -216,4 +217,5 @@ func _fire_saw() -> void:
 	s.damage_mult = 1.0 + 0.3 * WeaponUpgrades.lv("sg_bigcore")
 	s.position = start
 	scene().add_child(s)
+	WeaponNet.mirror(s, "res://scripts/weapons/sawblade.gd")
 	Sfx.play("sawblade_fire" if Sfx.has_sound("sawblade_fire") else "core_throw", -2.0)

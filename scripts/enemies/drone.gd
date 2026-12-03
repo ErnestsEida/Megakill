@@ -165,15 +165,14 @@ func _muzzle() -> Vector3:
 func _fire() -> void:
 	var from := _muzzle()
 	var target := player.global_position + Vector3.UP * 1.0
-	var b: Node3D = PROJECTILE.new()
-	b.velocity = (target - from).normalized() * BOLT_SPEED
-	b.damage = dmg(BOLT_DAMAGE)
-	b.radius = 0.18
-	b.color = Color(0.3, 0.8, 1.0)
-	b.position = from
-	get_tree().current_scene.add_child(b)
+	EnemyNet.projectile({"velocity": (target - from).normalized() * BOLT_SPEED, "damage": dmg(BOLT_DAMAGE),
+		"radius": 0.18, "color": Color(0.3, 0.8, 1.0), "position": from})
 	_recoil = 1.0
+	EnemyNet.event(self, "_net_recoil")
 	snd("attack", 0.0, "drone_shoot")
+
+func _net_recoil() -> void:
+	_recoil = 1.0
 
 func _animate(delta: float) -> void:
 	if rig == null:
@@ -210,4 +209,11 @@ func _on_death(info: Dictionary) -> void:
 		return
 	var pos := head_position()
 	# deferred so we don't recurse into enemy damage while iterating
-	Explosion.explode.call_deferred(pos, 3.5 * size_mult, 2.0, dmg(15.0), 14.0, "drone_blast", Color(0.3, 0.8, 1.0))
+	EnemyNet.explode_deferred(pos, 3.5 * size_mult, 2.0, dmg(15.0), 14.0, "drone_blast", Color(0.3, 0.8, 1.0))
+
+# ---------------------------------------------------------------- LAN co-op (0.4.0)
+func snd(kind: String, volume_db := 0.0, fallback := "") -> void:
+	EnemyNet.snd(self, kind, volume_db, fallback)
+
+func _net_snd(kind: String, volume_db: float, fallback: String) -> void:
+	EnemyNet.play_snd(self, kind, volume_db, fallback)

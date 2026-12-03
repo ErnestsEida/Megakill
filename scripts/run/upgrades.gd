@@ -84,7 +84,17 @@ static func is_eligible(id: String, player: Node) -> bool:
 	return true
 
 ## Weighted random, `count` distinct eligible ids.
+## Card RNG. Single-player: the run RNG (daily runs stay reproducible). LAN co-op: a per-player stream
+## (run seed + round + peer) so every teammate gets their own offers.
+static func card_rng() -> RandomNumberGenerator:
+	if not Net.in_game:
+		return Run.rng
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([Run.seed_value, Run.round, Net.local_id(), Run.upgrades_taken.size(), Run.shop_visits])
+	return r
+
 static func roll(player: Node, count := 3) -> Array:
+	var rr := card_rng()
 	var pool := []
 	for id in all_defs():
 		if is_eligible(id, player):
@@ -93,7 +103,7 @@ static func roll(player: Node, count := 3) -> Array:
 	# while any weapon is still locked, one card is always a weapon unlock
 	var weapon_cards := pool.filter(func(id): return def(id)["rarity"] == "weapon")
 	if not weapon_cards.is_empty() and count > 0:
-		var w: String = weapon_cards[Run.rng.randi() % weapon_cards.size()]
+		var w: String = weapon_cards[rr.randi() % weapon_cards.size()]
 		out.append(w)
 		pool.erase(w)
 	for i in count - out.size():
@@ -102,7 +112,7 @@ static func roll(player: Node, count := 3) -> Array:
 		var total := 0.0
 		for id in pool:
 			total += RARITY_WEIGHTS[def(id)["rarity"]]
-		var r := Run.rng.randf() * total
+		var r := rr.randf() * total
 		var pick: String = pool[0]
 		for id in pool:
 			r -= RARITY_WEIGHTS[def(id)["rarity"]]

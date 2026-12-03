@@ -162,8 +162,8 @@ func _fire() -> void:
 					"source": "rail", "stagger": true, "airborne": player.is_airborne()})
 			continue
 		end = res["position"]
-		Mk.burst(scene(), end, Color(0.4, 1.0, 0.9), 24, 10.0, 0.08, 0.5, res["normal"], 70.0)
-		Mk.flash_light(scene(), end, Color(0.4, 1.0, 0.9), 6.0, 8.0, 0.3)
+		WeaponNet.burst(end, Color(0.4, 1.0, 0.9), 24, 10.0, 0.08, 0.5, res["normal"], 70.0)
+		WeaponNet.flash(end, Color(0.4, 1.0, 0.9), 6.0, 8.0, 0.3)
 		break
 	# props along the beam: every one of them goes off
 	for n in props_along(from, dir, from.distance_to(end), ["core", "rocket", "coin"]):
@@ -179,8 +179,8 @@ func _fire() -> void:
 	# beam visuals: thick core + wide fading halo + spiral
 	var m := muzzle_pos()
 	var bc: Color = VARIANT_COLORS[variant]
-	Mk.tracer(scene(), m, end, bc.lerp(Color.WHITE, 0.7), 0.09, 0.35)
-	Mk.tracer(scene(), m, end, bc, 0.35, 0.5)
+	WeaponNet.tracer(m, end, bc.lerp(Color.WHITE, 0.7), 0.09, 0.35)
+	WeaponNet.tracer(m, end, bc, 0.35, 0.5)
 	var length := m.distance_to(end)
 	var steps := int(clampf(length / 1.5, 4, 80))
 	var b := Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.98 else Vector3.RIGHT)
@@ -189,7 +189,7 @@ func _fire() -> void:
 		var t := float(i) / steps
 		var ang := t * length * 1.2
 		var p := m.lerp(end, t) + (b.x * cos(ang) + b.y * sin(ang)) * 0.22
-		Mk.tracer(scene(), prev, p, Color(0.5, 1.0, 1.0), 0.03, 0.4)
+		WeaponNet.tracer(prev, p, Color(0.5, 1.0, 1.0), 0.03, 0.4)
 		prev = p
 	# recoil push
 	var push := PLAYER_PUSH * (1.6 if player.is_airborne() else 1.0)
@@ -235,6 +235,6 @@ func _lightning(a: Vector3, b: Vector3) -> void:
 		var p := a.lerp(b, t)
 		if i < steps:
 			p += Vector3(randf_range(-0.4, 0.4), randf_range(-0.4, 0.4), randf_range(-0.4, 0.4))
-		Mk.tracer(scene(), prev, p, c.lerp(Color.WHITE, 0.4), 0.05, 0.3)
+		WeaponNet.tracer(prev, p, c.lerp(Color.WHITE, 0.4), 0.05, 0.3)
 		prev = p
-	Mk.flash_light(scene(), b, c, 3.0, 5.0, 0.2)
+	WeaponNet.flash(b, c, 3.0, 5.0, 0.2)

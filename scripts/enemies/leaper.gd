@@ -214,3 +214,10 @@ func _animate(delta: float) -> void:
 			rig.pose("tail", Vector3(sin(Time.get_ticks_msec() * 0.008) * 12.0, sin(Time.get_ticks_msec() * 0.005) * 20.0, 0))
 			rig.pose_pair("shoulder", Vector3(20.0, 0, 0))
 	rig.apply(delta)
+
+# ---------------------------------------------------------------- LAN co-op (0.4.0)
+func snd(kind: String, volume_db := 0.0, fallback := "") -> void:
+	EnemyNet.snd(self, kind, volume_db, fallback)
+
+func _net_snd(kind: String, volume_db: float, fallback: String) -> void:
+	EnemyNet.play_snd(self, kind, volume_db, fallback)

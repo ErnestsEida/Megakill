@@ -615,16 +615,32 @@ func layout_count() -> int:
 func is_reshaping() -> bool:
 	return _reshaping or _baking
 
+## Layout randomness. Seeded from the run seed + round + map so every co-op peer (and every replay of a
+## daily seed) builds exactly the same layout. Use layout_rng (not randf) in layout_targets/layout_hazards.
+var layout_rng := RandomNumberGenerator.new()
+
+static func layout_seed(n: int) -> int:
+	return hash([Run.seed_value, n, Run.map_index, Run.loop]) & 0x7fffffff
+
 ## Round hook: from round 2 on, every round switches to a different random layout.
 func on_round_start(n: int) -> void:
 	_round_for_event = n
+	layout_rng.seed = layout_seed(n)
 	if layout_count() <= 1 or n <= 1 or _reshaping:
 		return
 	var choices: Array[int] = []
 	for i in layout_count():
 		if i != current_layout:
 			choices.append(i)
-	apply_layout(choices[randi() % choices.size()])
+	apply_layout(choices[layout_rng.randi() % choices.size()])
+
+## Compact description of the current layout target (mover target positions). Equal on every co-op peer.
+func layout_signature() -> String:
+	var parts := [str(current_layout)]
+	for m in movers:
+		var t: Vector3 = m.get("target", m["rest"])
+		parts.append("%.2f,%.2f,%.2f" % [t.x, t.y, t.z])
+	return ";".join(parts)
 
 ## Switch to layout `i`. Animated (warning + move + navmesh rebake) unless `instant`.
 func apply_layout(i: int, instant := false) -> void:

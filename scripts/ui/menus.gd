@@ -169,7 +169,10 @@ func _open(s: String) -> void:
 	if state == "none":
 		_was_paused = get_tree().paused
 		_prev_mouse = Input.mouse_mode
-	get_tree().paused = true
+		if Net.in_game:
+			NetUi.block(get_tree(), true)   # co-op: the world keeps running
+	if not Net.in_game:
+		get_tree().paused = true
 	_capture(false)
 	_show(s)
 
@@ -182,6 +185,10 @@ func _show(s: String) -> void:
 	match s:
 		"pause":
 			_update_info()
+			var rb := _pause.find_child("RestartButton", true, false)
+			if rb is Button:
+				rb.disabled = Net.in_game and not Net.is_host()
+				rb.tooltip_text = "Only the host can restart a co-op run" if rb.disabled else ""
 			_pause_first.grab_focus.call_deferred()
 		"settings":
 			_settings.focus_first.call_deferred()
@@ -190,7 +197,10 @@ func close_all() -> void:
 	if state == "none":
 		return
 	_show("none")
-	get_tree().paused = _was_paused
+	if Net.in_game:
+		NetUi.block(get_tree(), false)
+	else:
+		get_tree().paused = _was_paused
 	if not _was_paused:
 		_capture(true)
 	elif not Game.autotest:
@@ -214,6 +224,10 @@ func _capture(on: bool) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if on else Input.MOUSE_MODE_VISIBLE
 
 func _restart_run() -> void:
+	if Net.in_game:
+		if Net.is_host():
+			Run.restart_run()   # restarts the co-op run for everybody
+		return
 	var run := get_node_or_null("/root/Run")
 	if run != null and run.has_method("start_new_run"):
 		run.start_new_run()

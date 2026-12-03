@@ -61,6 +61,7 @@ var shop_bought := {}                      # item id -> times bought this run
 var last_score_rank := -1                  # set by submit_score
 var _style_seen: Node = null
 var _style_last_total := 0.0
+var _forced_seed := -1                     # LAN co-op: the host's seed, used by reset_state
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -97,7 +98,10 @@ func reset_state() -> void:
 	last_score_rank = -1
 	_style_seen = null
 	_style_last_total = 0.0
-	if daily:
+	if _forced_seed >= 0:
+		seed_value = _forced_seed
+		_forced_seed = -1
+	elif daily:
 		daily_date = Time.get_date_string_from_system()
 		seed_value = daily_seed_for(daily_date)
 	else:
@@ -125,10 +129,21 @@ func start_new_run(opts: Dictionary = {}) -> void:
 	reset_state()
 	_change_scene(MAIN_SCENE)
 
+## LAN co-op run (called on every peer by Net.start_game with the host's options).
+func start_coop_run(opts: Dictionary) -> void:
+	difficulty = clampi(int(opts.get("difficulty", difficulty)), 0, DIFFICULTIES.size() - 1)
+	daily = false
+	practice = false
+	_forced_seed = int(opts.get("seed", randi())) & 0x7fffffff
+	reset_state()
+	_change_scene(MAIN_SCENE)
+
 func start_daily(diff_level := 2) -> void:
 	start_new_run({"difficulty": diff_level, "daily": true})
 
 func start_practice() -> void:
+	if Net.is_online():
+		return   # practice is single-player only
 	practice = true
 	daily = false
 	reset_state()
@@ -136,6 +151,12 @@ func start_practice() -> void:
 	_change_scene(MAIN_SCENE)
 
 func restart_run() -> void:
+	if Net.in_game:
+		if Net.is_host():
+			Net.host_restart()
+		else:
+			Events.hud_message.emit("ONLY THE HOST CAN RESTART", 2.0)
+		return
 	if practice:
 		start_practice()
 	else:
@@ -190,6 +211,7 @@ func submit_score(stats: Dictionary) -> int:
 		"map": stats.get("map", ""), "loop": stats.get("loop", 0), "difficulty": stats.get("difficulty", difficulty),
 		"daily": stats.get("daily", daily), "date": Time.get_date_string_from_system(),
 		"datetime": Time.get_datetime_string_from_system(false, true),
+		"coop": int(stats.get("coop", 1)),   # >1 = LAN co-op run with that many players
 	}
 	var cf := ConfigFile.new()
 	cf.load(SCORES_PATH)
@@ -207,6 +229,12 @@ func submit_score(stats: Dictionary) -> int:
 	return last_score_rank
 
 func next_map() -> void:
+	if Net.in_game:
+		Net.request_portal()   # the host decides when everybody moves on
+		return
+	_next_map_local()
+
+func _next_map_local() -> void:
 	map_index += 1
 	if map_index >= map_paths().size():
 		map_index = 0
@@ -215,6 +243,8 @@ func next_map() -> void:
 
 func quit_to_menu() -> void:
 	active = false
+	if Net.is_online():
+		Net.leave()
 	if ResourceLoader.exists(MENU_SCENE):
 		_change_scene(MENU_SCENE)
 	else:
@@ -296,6 +326,15 @@ func _on_player_died() -> void:
 		second_winds -= 1
 		_revive.call_deferred()
 		return
+	if Net.in_game:
+		Events.hud_message.emit("DOWNED - A TEAMMATE CAN REVIVE YOU", 3.0)
+		return   # the host ends the run once everyone is down (Net.host_run_over -> end_run)
+	end_run()
+
+## Ends the run: score + run_ended (game-over screen).
+func end_run() -> void:
+	if not active:
+		return
 	var stats := run_stats()
 	stats["score"] = score_of(stats)
 	stats["rank"] = submit_score(stats)
@@ -306,6 +345,7 @@ func _revive() -> void:
 	if p == null or not is_instance_valid(p):
 		return
 	p.dead = false
+	p.set("downed", false)
 	p.hard_damage = 0.0
 	p.hp = Tuning.max_hp * 0.5
 	p.set("_invuln", 2.0)
@@ -333,4 +373,5 @@ func run_stats() -> Dictionary:
 		map_name = Game.map.map_name
 	return {"round": round, "map": map_name, "map_index": map_index, "loop": loop, "kills": kills,
 		"time": time, "best_rank": best_rank, "upgrades": upgrades_taken.duplicate(),
-		"style": style_earned, "difficulty": difficulty, "daily": daily, "date": daily_date}
+		"style": style_earned, "difficulty": difficulty, "daily": daily, "date": daily_date,
+		"coop": Net.player_count() if Net.in_game else 1}

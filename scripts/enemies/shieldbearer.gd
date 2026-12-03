@@ -152,9 +152,9 @@ func _block(info: Dictionary) -> void:
 	var dir: Vector3 = info.get("dir", Vector3.FORWARD)
 	Mk.burst(get_tree().current_scene, point, Color(1.0, 0.85, 0.4), 10, 7.0, 0.05, 0.25, -dir, 50.0, -10.0)
 	if Sfx.has_sound("shield_block"):
-		Sfx.play_at("shield_block", point, -2.0)
+		EnemyNet.sound_at("shield_block", point, -2.0)
 	else:
-		Sfx.play_at("coin_hit", point, -10.0)
+		EnemyNet.sound_at("coin_hit", point, -10.0)
 	if rig:
 		rig.flinch(dir, 0.2)
 	Events.style_event.emit("BLOCKED", 0.0)
@@ -195,3 +195,10 @@ func _animate(delta: float) -> void:
 			rig.pose("spine", Vector3(20.0, 0, 8.0))
 			rig.pose("head", Vector3(15.0, 0, 0))
 	rig.apply(delta)
+
+# ---------------------------------------------------------------- LAN co-op (0.4.0)
+func snd(kind: String, volume_db := 0.0, fallback := "") -> void:
+	EnemyNet.snd(self, kind, volume_db, fallback)
+
+func _net_snd(kind: String, volume_db: float, fallback: String) -> void:
+	EnemyNet.play_snd(self, kind, volume_db, fallback)

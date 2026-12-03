@@ -211,11 +211,13 @@ func _boss_ai(delta: float, to_p: Vector3, dist: float) -> Vector3:
 				snd("attack", 0.0, "dash")
 			return Vector3.ZERO
 		"kick":
-			if not _kick_hit and player != null and not player.dead:
-				if (player.global_position - global_position).length() < 1.8:
-					_kick_hit = true
-					hurt_player(KICK_DAMAGE, "mirror")
-					player.add_impulse(_kick_dir * 14.0 + Vector3.UP * 6.0)
+			if not _kick_hit:
+				for pl in EnemyNet.players_alive():   # co-op: kicks whichever player it slides into
+					if (pl.global_position - global_position).length() < 1.8:
+						_kick_hit = true
+						EnemyNet.hurt(self, pl, KICK_DAMAGE, "mirror")
+						pl.add_impulse(_kick_dir * 14.0 + Vector3.UP * 6.0)
+						break
 			if state_time > 0.7 or is_on_wall():
 				_recover(0.45)
 			return _kick_dir * SLIDE_SPEED
@@ -289,10 +291,19 @@ func _fire_revolver(count: int) -> void:
 	for i in count:
 		var d := _aim_at_player(from, SHOT_SPEED, 0.5 if i == 0 else 0.0)
 		shoot(from, d * SHOT_SPEED, SHOT_DAMAGE, 0.18, Color(1.0, 0.3, 0.2))
-	Mk.flash_light(get_tree().current_scene, from, Color(1.0, 0.5, 0.3), 3.0, 5.0, 0.06)
-	bsnd("shoot", -2.0, "")
+	flash(from, Color(1.0, 0.5, 0.3), 3.0, 5.0, 0.06)
+	bsnd("shoot", -2.0, "", true)
 
 func _toss_coin(dir_p: Vector3) -> void:
+	var pos := global_position + Vector3.UP * 1.5 + dir_p.cross(Vector3.UP) * randf_range(-0.6, 0.6)
+	var side := dir_p.cross(Vector3.UP) * randf_range(-3.0, 3.0)
+	var vel := Vector3.UP * 9.0 + side + dir_p * 2.0
+	EnemyNet.event(self, "_net_coin", [pos, vel])
+	_net_coin(pos, vel)
+	snd("attack", -10.0, "coin_toss")
+
+## Coin visual on every peer (the ricochet shots themselves are replicated projectiles).
+func _net_coin(pos: Vector3, vel: Vector3) -> void:
 	var c := Mk.cylinder(0.12, 0.025, Mk.mat(Color(1.0, 0.82, 0.25), 2.5))
 	c.rotation_degrees.x = 90.0
 	var l := OmniLight3D.new()
@@ -301,10 +312,8 @@ func _toss_coin(dir_p: Vector3) -> void:
 	l.omni_range = 3.0
 	c.add_child(l)
 	get_tree().current_scene.add_child(c)
-	c.global_position = global_position + Vector3.UP * 1.5 + dir_p.cross(Vector3.UP) * randf_range(-0.6, 0.6)
-	var side := dir_p.cross(Vector3.UP) * randf_range(-3.0, 3.0)
-	_coins.append({"node": c, "vel": Vector3.UP * 9.0 + side + dir_p * 2.0})
-	snd("attack", -10.0, "coin_toss")
+	c.global_position = pos
+	_coins.append({"node": c, "vel": vel})
 	bsnd("coin_toss", -4.0, "")
 
 func _update_coins(delta: float) -> void:
@@ -322,13 +331,22 @@ func _shoot_coins() -> void:
 		var n: Node3D = c["node"]
 		if not is_instance_valid(n):
 			continue
+		# the ricochet: a fast parryable shot from the coin's position
+		var d := _aim_at_player(n.global_position, RICO_SPEED, 0.3)
+		shoot(n.global_position, d * RICO_SPEED, RICO_DAMAGE, 0.2, Color(1.0, 0.8, 0.25))
+	EnemyNet.event(self, "_net_coins_shot", [from])
+	_net_coins_shot(from)
+
+## Every peer: tracers to its own coin copies, then they pop.
+func _net_coins_shot(from: Vector3) -> void:
+	for c in _coins:
+		var n: Node3D = c["node"]
+		if not is_instance_valid(n):
+			continue
 		var cp := n.global_position
 		Mk.tracer(get_tree().current_scene, from, cp, Color(1.0, 0.85, 0.3), 0.04, 0.12)
 		Mk.flash_light(get_tree().current_scene, cp, Color(1.0, 0.9, 0.4), 5.0, 6.0, 0.15)
 		bsnd("coin_hit", 0.0, "parry")
-		# the ricochet: a fast parryable shot from the coin's position
-		var d := _aim_at_player(cp, RICO_SPEED, 0.3)
-		shoot(cp, d * RICO_SPEED, RICO_DAMAGE, 0.2, Color(1.0, 0.8, 0.25))
 		n.queue_free()
 	_coins.clear()
 
@@ -341,8 +359,8 @@ func _fire_shotgun(dir_p: Vector3) -> void:
 		var d := base.rotated(Vector3.UP, yaw)
 		d = d.rotated(dir_p.cross(Vector3.UP).normalized(), pitch)
 		shoot(from, d * PELLET_SPEED, PELLET_DAMAGE, 0.15, Color(1.0, 0.55, 0.15))
-	Mk.flash_light(get_tree().current_scene, from, Color(1.0, 0.6, 0.3), 5.0, 7.0, 0.08)
-	bsnd("shotgun", 0.0, "")
+	flash(from, Color(1.0, 0.6, 0.3), 5.0, 7.0, 0.08)
+	bsnd("shotgun", 0.0, "", true)
 
 func is_parryable() -> bool:
 	return (state == "kick_windup" and state_time > atk(0.45) * 0.4) or (state == "kick" and not _kick_hit)
@@ -363,6 +381,16 @@ func _animate(delta: float) -> void:
 	if rig == null:
 		return
 	var spd := Vector2(velocity.x, velocity.z).length()
+	if net_puppet:   # co-op: derive the host-side AI visuals from replicated state / speed
+		_update_coins(delta)
+		if spd > DASH_SPEED * 0.6:
+			_trail_t = 0.05
+		if state == "shotgun_windup":
+			_shotgun.visible = true
+			_revolver.visible = false
+		elif state == "chase":
+			_shotgun.visible = false
+			_revolver.visible = true
 	_trail_t -= delta
 	if _trail_t > 0.0:
 		_afterimage()

@@ -141,11 +141,15 @@ func _cast() -> void:
 		_raise_husks()
 	else:
 		_ward_allies()
+	EnemyNet.event(self, "_cast_flash")
+	_cast_flash()
+
+func _cast_flash() -> void:
 	Mk.flash_light(get_tree().current_scene, _staff_tip(), Color(0.5, 1.0, 0.4), 6.0, 8.0, 0.3)
 
 func _raise_husks() -> void:
 	if Sfx.has_sound("summon"):
-		Sfx.play_at("summon", global_position + Vector3.UP, 0.0)
+		EnemyNet.sound_at("summon", global_position + Vector3.UP, 0.0)
 	else:
 		snd("attack", 0.0, "spawn")
 	var scene := get_tree().current_scene
@@ -167,30 +171,49 @@ func _raise_husks() -> void:
 			e = HUSK.new()
 			e.position = pos
 			scene.add_child(e)
+		if e == null:
+			continue
 		e.add_to_group("summoned")
 		_own.append(e)
-		Mk.burst(scene, pos + Vector3.UP * 0.2, Color(0.5, 1.0, 0.4), 26, 6.0, 0.09, 0.6, Vector3.UP, 30.0, -6.0)
+		EnemyNet.event(self, "_summon_fx", [pos])
+		_summon_fx(pos)
+
+func _summon_fx(pos: Vector3) -> void:
+	Mk.burst(get_tree().current_scene, pos + Vector3.UP * 0.2, Color(0.5, 1.0, 0.4), 26, 6.0, 0.09, 0.6, Vector3.UP, 30.0, -6.0)
 
 func _ward_allies() -> void:
 	if Sfx.has_sound("summon"):
-		Sfx.play_at("summon", global_position + Vector3.UP, -2.0)
+		EnemyNet.sound_at("summon", global_position + Vector3.UP, -2.0)
+	var ids: Array = []
 	for e in get_tree().get_nodes_in_group("enemy"):
 		if e == self or not is_instance_valid(e) or e.dead:
 			continue
 		if e.global_position.distance_to(global_position) > WARD_RADIUS:
 			continue
 		e.shield_hp = minf(e.shield_hp + e.max_hp * 0.35, e.max_hp)
-		if e._shield_mesh == null:
-			var sm := StandardMaterial3D.new()
-			sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			sm.albedo_color = Color(0.5, 1.0, 0.4, 0.2)
-			sm.cull_mode = BaseMaterial3D.CULL_DISABLED
-			var bubble := Mk.sphere(maxf(e.body_height * 0.6, e.body_radius + 0.4), sm, Vector3(0, e.body_height * 0.5, 0))
-			bubble.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			e.add_child(bubble)
-			e._shield_mesh = bubble
-		Mk.tracer(get_tree().current_scene, _staff_tip(), e.global_position + Vector3.UP * e.body_height * 0.5, Color(0.5, 1.0, 0.4), 0.05, 0.3)
+		_ward_fx(e)
+		ids.append(Net.net_id_of(e))
+	EnemyNet.event(self, "_net_ward", [ids])
+
+## Puppets: bubbles + tracers on the warded allies (shield_hp itself rides the snapshots).
+func _net_ward(ids: Array) -> void:
+	for id in ids:
+		var e := Net.get_entity(int(id))
+		if e != null and is_instance_valid(e) and not e.dead:
+			_ward_fx(e)
+
+func _ward_fx(e: Node) -> void:
+	if e._shield_mesh == null:
+		var sm := StandardMaterial3D.new()
+		sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		sm.albedo_color = Color(0.5, 1.0, 0.4, 0.2)
+		sm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var bubble := Mk.sphere(maxf(e.body_height * 0.6, e.body_radius + 0.4), sm, Vector3(0, e.body_height * 0.5, 0))
+		bubble.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		e.add_child(bubble)
+		e._shield_mesh = bubble
+	Mk.tracer(get_tree().current_scene, _staff_tip(), e.global_position + Vector3.UP * e.body_height * 0.5, Color(0.5, 1.0, 0.4), 0.05, 0.3)
 
 # ------------------------------------------------------------------ animation
 func _animate(delta: float) -> void:
@@ -228,3 +251,10 @@ func _animate(delta: float) -> void:
 		"stagger":
 			rig.pose("spine", Vector3(25.0, 0, -10.0))
 	rig.apply(delta)
+
+# ---------------------------------------------------------------- LAN co-op (0.4.0)
+func snd(kind: String, volume_db := 0.0, fallback := "") -> void:
+	EnemyNet.snd(self, kind, volume_db, fallback)
+
+func _net_snd(kind: String, volume_db: float, fallback: String) -> void:
+	EnemyNet.play_snd(self, kind, volume_db, fallback)

@@ -228,8 +228,8 @@ func layout_targets(i: int) -> Dictionary:
 					out[p["idx"]] = _top(p, snappedf(h, 0.6))
 		3:   # FORGE: random crusher blocks + vents open
 			for p in _pillars:
-				if randf() < 0.35:
-					out[p["idx"]] = _top(p, randf_range(2.0, 6.0))
+				if layout_rng.randf() < 0.35:
+					out[p["idx"]] = _top(p, layout_rng.randf_range(2.0, 6.0))
 	return out
 
 func layout_hazards(i: int) -> Dictionary:

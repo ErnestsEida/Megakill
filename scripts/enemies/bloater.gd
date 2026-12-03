@@ -92,7 +92,7 @@ func _ai(delta: float, to_p: Vector3, dist: float) -> Vector3:
 			if dist < TRIGGER_RANGE * maxf(size_mult, 1.0) and absf(to_p.y) < 3.0:
 				_set_state("inflate_windup")
 				if Sfx.has_sound("bloater_inflate"):
-					Sfx.play_at("bloater_inflate", global_position + Vector3.UP, 0.0)
+					EnemyNet.sound_at("bloater_inflate", global_position + Vector3.UP, 0.0)
 				else:
 					snd("windup", 0.0, "windup")
 				return Vector3.ZERO
@@ -138,7 +138,7 @@ func _on_death(info: Dictionary) -> void:
 	# popped by the player before it went off: credit the blast to the player (chain reactions, style)
 	var blast_src := "explosion" if EnemyBase.is_player_source(src) else enemy_id
 	var pdmg := dmg(BLAST_PLAYER_DAMAGE) * mult
-	Explosion.explode.call_deferred(pos, BLAST_RADIUS * size_mult * (0.8 + _inflate * 0.2), BLAST_ENEMY_DAMAGE * mult,
+	EnemyNet.explode_deferred(pos, BLAST_RADIUS * size_mult * (0.8 + _inflate * 0.2), BLAST_ENEMY_DAMAGE * mult,
 		pdmg, 18.0, blast_src, Color(0.9, 0.85, 0.2))
 	Mk.burst(get_tree().current_scene, pos, Color(0.6, 0.55, 0.1), 30, 10.0, 0.14, 0.8, Vector3.UP, 180.0, -15.0)
 	if EnemyBase.is_player_source(src):
@@ -149,6 +149,11 @@ func knock_scale() -> float:
 
 func _animate(delta: float) -> void:
 	rig.begin()
+	if net_puppet:   # co-op: the swell follows the replicated fuse
+		if state == "inflate_windup":
+			_inflate = clampf(state_time / atk(FUSE), 0.0, 1.0)
+		elif state == "chase":
+			_inflate = 0.0
 	var spd := Vector2(velocity.x, velocity.z).length()
 	var t := Time.get_ticks_msec() * 0.001
 	rig.walk(delta, spd, move_speed, 0.8)
@@ -166,3 +171,10 @@ func _animate(delta: float) -> void:
 	else:
 		rig.idle(1.0 - clampf(spd / move_speed, 0.0, 1.0))
 	rig.apply(delta)
+
+# ---------------------------------------------------------------- LAN co-op (0.4.0)
+func snd(kind: String, volume_db := 0.0, fallback := "") -> void:
+	EnemyNet.snd(self, kind, volume_db, fallback)
+
+func _net_snd(kind: String, volume_db: float, fallback: String) -> void:
+	EnemyNet.play_snd(self, kind, volume_db, fallback)

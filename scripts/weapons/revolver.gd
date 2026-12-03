@@ -209,14 +209,14 @@ func _fire() -> void:
 	var assist := shot_assist(from, dir, hit_dist)
 	if not assist.is_empty():
 		var end := from + dir * float(assist[1])
-		Mk.tracer(scene(), muzzle_pos(), end, Color(1.0, 0.85, 0.4), 0.035, 0.08)
+		WeaponNet.tracer(muzzle_pos(), end, Color(1.0, 0.85, 0.4), 0.035, 0.08)
 		trigger_prop(assist[0], Tuning.revolver_damage)
 		return
 	var end := to
 	if not res.is_empty():
 		end = res["position"]
 		apply_hit(res, dir, Tuning.revolver_damage, "revolver")
-	Mk.tracer(scene(), muzzle_pos(), end, Color(1.0, 0.85, 0.4), 0.035, 0.08)
+	WeaponNet.tracer(muzzle_pos(), end, Color(1.0, 0.85, 0.4), 0.035, 0.08)
 
 func _fire_charged() -> void:
 	fired()
@@ -253,7 +253,7 @@ func _fire_charged() -> void:
 		trigger_prop(n, Tuning.charge_damage)
 	if hit_enemies.size() >= 2:
 		Events.style_event.emit("SKEWER x%d" % hit_enemies.size(), 80.0 * hit_enemies.size())
-	Mk.tracer(scene(), muzzle_pos(), end, Color(0.3, 0.9, 1.0), 0.14, 0.25)
+	WeaponNet.tracer(muzzle_pos(), end, Color(0.3, 0.9, 1.0), 0.14, 0.25)
 
 func _toss_coin() -> void:
 	coins -= 1.0
@@ -262,6 +262,7 @@ func _toss_coin() -> void:
 	c.velocity = fwd * Tuning.coin_toss_speed + Vector3.UP * Tuning.coin_toss_up + player.velocity * 0.6
 	c.position = eye() + fwd * 0.6 + Vector3.DOWN * 0.2
 	scene().add_child(c)
+	WeaponNet.mirror(c, "res://scripts/combat/coin.gd")
 	fired()
 	mgr.punch_anim(0.3)
 	Sfx.play("coin_toss", -4.0)
@@ -310,11 +311,11 @@ func _fire_sharpshooter() -> void:
 		for n in props_along(from, dir, from.distance_to(end), ["core", "rocket", "coin"]):
 			trigger_prop(n, dmg)
 		var c: Color = VARIANT_COLORS[2].lerp(Color(1, 0.9, 0.9), float(seg) / maxf(bounces, 1))
-		Mk.tracer(scene(), draw_from, end, c, 0.07 if seg == 0 else 0.05, 0.3)
+		WeaponNet.tracer(draw_from, end, c, 0.07 if seg == 0 else 0.05, 0.3)
 		if wall.is_empty() or seg == bounces:
 			break
 		var n: Vector3 = wall["normal"]
-		Mk.burst(scene(), end, VARIANT_COLORS[2], 8, 6.0, 0.05, 0.25, n, 50.0)
+		WeaponNet.burst(end, VARIANT_COLORS[2], 8, 6.0, 0.05, 0.25, n, 50.0)
 		if Sfx.has_sound("ricochet"):
 			Sfx.play_at("ricochet", end, -4.0)
 		dir = dir.bounce(n).normalized()

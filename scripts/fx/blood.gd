@@ -13,13 +13,19 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if heal_amount <= 0.0:
 		return
+	if not Net.is_authority():
+		heal_amount = 0.0   # co-op: the host's copy of this spray decides who drinks it (Player.heal forwards)
+		return
 	life -= delta
-	var p: Player = Game.player
-	if p != null and not p.dead:
+	for p in (Game.players if not Game.players.is_empty() else [Game.player]):
+		if p == null or not is_instance_valid(p) or p.dead:
+			continue
 		if p.global_position.distance_to(global_position) < Tuning.blood_radius + 1.0:
-			p.heal(heal_amount)
-			Sfx.play("heal", -12.0, 0.1)
+			p.heal(heal_amount)   # local, or Net.heal_player for a remote player
+			if not p.is_remote:
+				Sfx.play("heal", -12.0, 0.1)
 			heal_amount = 0.0
+			break
 	if life <= 0.0:
 		heal_amount = 0.0
 

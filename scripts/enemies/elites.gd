@@ -192,7 +192,7 @@ static func on_death(e: Node, info: Dictionary) -> void:
 		return
 	var pos: Vector3 = e.global_position + Vector3.UP * e.body_height * 0.5
 	if e.volatile:
-		Explosion.explode.call_deferred(pos, 3.5 * e.size_mult, 2.0, 20.0 * e.damage_mult, 12.0, "volatile", Color(1.0, 0.8, 0.1))
+		EnemyNet.explode_deferred(pos, 3.5 * e.size_mult, 2.0, 20.0 * e.damage_mult, 12.0, "volatile", Color(1.0, 0.8, 0.1))
 	if e.splitting and not e.is_split_child and e.size_mult >= 0.9:
 		var scene: Node = e.get_tree().current_scene
 		for i in 2:

@@ -46,6 +46,9 @@ var _title_base := Vector2.ZERO
 var _shake := 0.0
 var _leaving := false
 var _left_col: VBoxContainer
+var _lobby: LobbyPanel
+## Optional fake Net for tests (set before the menu enters the tree).
+var lobby_net: Node = null
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -243,10 +246,10 @@ func _build_ui() -> void:
 	title_box.custom_minimum_size = Vector2(760, 150)
 	title_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(title_box)
-	_title_ghost = UiTheme.title("MEGAKILL", 140, Color(1.0, 0.1, 0.0, 0.45))
+	_title_ghost = UiTheme.title("REDLINE", 140, Color(1.0, 0.1, 0.0, 0.45))
 	_title_ghost.add_theme_constant_override("outline_size", 0)
 	title_box.add_child(_title_ghost)
-	title = UiTheme.title("MEGAKILL", 140, UiTheme.RED)
+	title = UiTheme.title("REDLINE", 140, UiTheme.RED)
 	title.name = "Title"
 	title_box.add_child(title)
 	_subtitle = UiTheme.label("ALPHA " + _version(), 24, UiTheme.TEXT_DIM)
@@ -263,6 +266,7 @@ func _build_ui() -> void:
 	_main_col.add_theme_constant_override("separation", 14)
 	col.add_child(_main_col)
 	_first_button = _menu_button("PlayButton", "PLAY", func(): _show_panel("difficulty"))
+	_menu_button("MultiplayerButton", "MULTIPLAYER", func(): _show_panel("lobby"))
 	_menu_button("DailyButton", "DAILY RUN", _on_daily)
 	var practice := _menu_button("PracticeButton", "PRACTICE", _on_practice)
 	if not _has_run_method("start_practice"):
@@ -299,6 +303,13 @@ func _build_ui() -> void:
 	center.add_child(_difficulty)
 	_scores = _build_scores()
 	center.add_child(_scores)
+	_lobby = LobbyPanel.new()
+	_lobby.name = "LobbyPanel"
+	_lobby.visible = false
+	if lobby_net != null:
+		_lobby.net = lobby_net
+	_lobby.back.connect(func(): _show_panel(""))
+	center.add_child(_lobby)
 
 	_fade = ColorRect.new()
 	_fade.color = Color.BLACK
@@ -486,6 +497,9 @@ func _show_panel(which: String) -> void:
 	_controls.visible = which == "controls"
 	_difficulty.visible = which == "difficulty"
 	_scores.visible = which == "scores"
+	_lobby.visible = which == "lobby"
+	if which == "lobby":
+		_lobby.show_page(_lobby.page if _lobby.page == "room" else "home")
 	if which == "controls":
 		_fill_controls()
 	if which == "scores":
@@ -508,6 +522,12 @@ func _show_panel(which: String) -> void:
 			_scores.find_child("ScoresBack", true, false).grab_focus.call_deferred()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel") and _lobby.visible:
+		get_viewport().set_input_as_handled()
+		UiTheme._sfx("ui_back", -4.0)
+		if not _lobby.go_back():
+			_show_panel("")
+		return
 	if event.is_action_pressed("ui_cancel") and (_controls.visible or _difficulty.visible or _scores.visible):
 		get_viewport().set_input_as_handled()
 		UiTheme._sfx("ui_back", -4.0)

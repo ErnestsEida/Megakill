@@ -82,6 +82,11 @@ const BOSS_W := 620.0
 
 func _ready() -> void:
 	layer = 5
+	if Net.in_game:
+		var ch := CanvasLayer.new()
+		ch.set_script(load("res://scripts/run/coop_hud.gd"))
+		ch.name = "CoopHud"
+		add_child(ch)
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE

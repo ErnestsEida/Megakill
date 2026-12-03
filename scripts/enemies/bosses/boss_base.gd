@@ -47,7 +47,7 @@ func _ai(delta: float, to_p: Vector3, dist: float) -> Vector3:
 	_idle_snd_t -= delta
 	if _idle_snd_t <= 0.0:
 		_idle_snd_t = randf_range(6.0, 10.0)
-		bsnd("boss_roar", -10.0, "")
+		bsnd("boss_roar", -10.0, "", true)
 	match state:
 		"intro":
 			_windup_glow = 0.5 + 0.5 * sin(state_time * 12.0)
@@ -74,8 +74,8 @@ func _on_phase(_n: int) -> void:
 
 func take_damage(info: Dictionary) -> void:
 	super.take_damage(info)
-	if dead:
-		return
+	if dead or net_puppet:
+		return   # co-op: phases are decided by the host and mirrored (_net_phase)
 	var f := hp / maxf(max_hp, 0.001)
 	while phase - 1 < phase_thresholds.size() and f <= float(phase_thresholds[phase - 1]):
 		phase += 1
@@ -84,20 +84,33 @@ func take_damage(info: Dictionary) -> void:
 func _enter_phase(n: int) -> void:
 	_set_state("phase")
 	damage_taken_mult = _base_dtm * 0.25
+	EnemyNet.event(self, "_net_phase", [n])
+	_phase_fx(n)
+	if not net_puppet:
+		_on_phase(n)   # summons / totems etc. are host-side (they replicate themselves)
+
+## Puppets: the host entered a new phase.
+func _net_phase(n: int) -> void:
+	phase = n
+	_set_state("phase")
+	_phase_fx(n)
+
+## Visuals + the local player's shove; runs on every peer.
+func _phase_fx(n: int) -> void:
 	bsnd("boss_phase", 4.0, "brute_slam")
 	bsnd("boss_roar", 2.0, "")
 	var c := global_position + Vector3.UP * body_height * 0.5
 	Mk.burst(get_tree().current_scene, c, Color(1.0, 0.3, 0.1), 50, 14.0, 0.15, 0.8, Vector3.UP, 180.0, -8.0)
 	Mk.flash_light(get_tree().current_scene, c, Color(1.0, 0.4, 0.2), 8.0, 20.0, 0.5)
-	if player != null:
-		player.add_trauma(0.5)
+	var lp: Node = Game.player   # each peer shoves its own player (co-op)
+	if lp != null and is_instance_valid(lp) and not lp.dead:
+		lp.add_trauma(0.5)
 		# shove the player back a bit so the roar reads as a power moment
-		var away := player.global_position - global_position
+		var away: Vector3 = lp.global_position - global_position
 		away.y = 0.0
 		if away.length() < 8.0 and away.length() > 0.01:
-			player.add_impulse(away.normalized() * 12.0 + Vector3.UP * 4.0)
+			lp.add_impulse(away.normalized() * 12.0 + Vector3.UP * 4.0)
 	Events.hud_message.emit("%s ENRAGES" % boss_name if n >= 3 else "%s - PHASE %d" % [boss_name, n], 1.6)
-	_on_phase(n)
 
 func die(info: Dictionary) -> void:
 	if dead:
@@ -142,11 +155,24 @@ func _rescue() -> void:
 	velocity = Vector3.ZERO
 	_knock = Vector3.ZERO
 	Mk.burst(get_tree().current_scene, global_position + Vector3.UP, body_color.lightened(0.3), 30, 8.0, 0.12, 0.6, Vector3.UP, 180.0)
-	bsnd("teleport", 0.0, "spawn")
+	bsnd("teleport", 0.0, "spawn", true)
 
 # ------------------------------------------------------------------ helpers
 ## Boss sound with fallback (Sfx.has_sound-safe).
-func bsnd(name: String, vol := 0.0, fallback := "") -> void:
+## Light flash seen by every peer.
+func flash(pos: Vector3, color: Color, energy: float, rng: float, time: float) -> void:
+	EnemyNet.event(self, "_net_flash", [pos, color, energy, rng, time])
+	_net_flash(pos, color, energy, rng, time)
+
+func _net_flash(pos: Vector3, color: Color, energy: float, rng: float, time: float) -> void:
+	Mk.flash_light(get_tree().current_scene, pos, color, energy, rng, time)
+
+func bsnd(name: String, vol := 0.0, fallback := "", mirror := false) -> void:
+	if mirror:
+		EnemyNet.event(self, "_net_bsnd", [name, vol, fallback])
+	_net_bsnd(name, vol, fallback)
+
+func _net_bsnd(name: String, vol: float, fallback: String) -> void:
 	var pos := global_position + Vector3.UP * body_height * 0.6
 	if Sfx.has_sound(name):
 		Sfx.play_at(name, pos, vol, 0.05)
@@ -155,14 +181,8 @@ func bsnd(name: String, vol := 0.0, fallback := "") -> void:
 
 ## Spawns a parryable enemy projectile.
 func shoot(from: Vector3, vel: Vector3, damage: float, radius := 0.25, color := Color(1, 0.3, 0.3)) -> Node3D:
-	var b: Node3D = PROJECTILE.new()
-	b.velocity = vel
-	b.damage = dmg(damage)
-	b.radius = radius
-	b.color = color
-	b.position = from
-	get_tree().current_scene.add_child(b)
-	return b
+	return EnemyNet.projectile({"velocity": vel, "damage": dmg(damage), "radius": radius, "color": color,
+		"position": from})
 
 ## Ground height under a point (or the point's own y).
 func ground_y(at: Vector3) -> float:
@@ -183,6 +203,7 @@ func bounds() -> AABB:
 
 ## Flat red/orange ground ring telegraph that fills up over `time`, then frees itself.
 func ground_marker(pos: Vector3, radius: float, time: float, color := Color(1.0, 0.15, 0.05)) -> Node3D:
+	EnemyNet.event(self, "ground_marker", [pos, radius, time, color])
 	var root := Node3D.new()
 	root.position = pos + Vector3.UP * 0.06
 	get_tree().current_scene.add_child(root)
@@ -219,3 +240,10 @@ func ground_marker(pos: Vector3, radius: float, time: float, color := Color(1.0,
 	tw.tween_property(disc, "scale", Vector3(radius, 1, radius), time)
 	tw.tween_callback(root.queue_free)
 	return root
+
+# ---------------------------------------------------------------- LAN co-op (0.4.0)
+func snd(kind: String, volume_db := 0.0, fallback := "") -> void:
+	EnemyNet.snd(self, kind, volume_db, fallback)
+
+func _net_snd(kind: String, volume_db: float, fallback: String) -> void:
+	EnemyNet.play_snd(self, kind, volume_db, fallback)

@@ -190,6 +190,7 @@ func _fire_nail(burning := false) -> void:
 	n.burning = burning
 	n.position = start
 	scene().add_child(n)
+	WeaponNet.mirror(n, "res://scripts/weapons/nail.gd", {"burning": burning})
 	_barrel_index += 1
 
 func _throw_magnet() -> void:
@@ -205,6 +206,7 @@ func _throw_magnet() -> void:
 	m.position = eye() + fwd * 0.6
 	m.life *= 1.0 + 0.5 * WeaponUpgrades.lv("ng_magnets")
 	scene().add_child(m)
+	WeaponNet.mirror(m, "res://scripts/weapons/magnet.gd")
 	_thrown.append(m)
 	kick(0.03, 4.0)
 	Sfx.play("nailgun_alt", -3.0)

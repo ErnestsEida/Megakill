@@ -12,7 +12,8 @@ var run_time := 0.0
 var kills := 0
 var timer_running := false
 
-var player: Node = null
+var player: Node = null       # the LOCAL player
+var players: Array = []       # every Player node in the scene (local + remote puppets)
 var combo_pitch := 1.0         # hit-sound pitch, raised by the style meter during kill streaks
 var map: Node = null          # current MapBase (set by main.gd)
 var autotest := false
@@ -28,6 +29,14 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	var now := Time.get_ticks_msec()
+	if Net.is_online():
+		# co-op: time must flow at the same rate on every peer (no hitstop / slow-mo / pause)
+		Engine.time_scale = 1.0
+		if get_tree().paused:
+			get_tree().paused = false
+		if timer_running:
+			run_time += delta
+		return
 	if now < _hitstop_end_ms:
 		Engine.time_scale = 0.02
 	else:
@@ -36,7 +45,7 @@ func _process(delta: float) -> void:
 		run_time += delta * Engine.time_scale
 
 func hitstop(seconds: float) -> void:
-	if seconds <= 0.0 or autotest:
+	if seconds <= 0.0 or autotest or Net.is_online():
 		return
 	_hitstop_end_ms = max(_hitstop_end_ms, Time.get_ticks_msec() + int(seconds * 1000.0))
 
@@ -67,10 +76,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		if get_tree().paused:
 			return   # upgrade screen / menus handle their own keys
 		restart()
+	elif Net.is_online() and event.is_action_pressed("debug_god"):
+		return   # no cheats in co-op
 	elif event.is_action_pressed("debug_god"):
 		god_mode = not god_mode
 		Events.hud_message.emit("GOD MODE " + ("ON" if god_mode else "OFF"), 1.5)
-	elif event.is_action_pressed("debug_slowmo"):
+	elif event.is_action_pressed("debug_slowmo") and not Net.is_online():
 		slowmo = not slowmo
 		Events.hud_message.emit("SLOW-MO " + ("ON" if slowmo else "OFF"), 1.5)
 

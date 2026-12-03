@@ -77,7 +77,7 @@ func _physics_process(delta: float) -> void:
 		bounces -= 1
 		velocity = velocity.bounce(n) * 0.5
 		global_position = res["position"] + n * RADIUS
-		Mk.burst(get_tree().current_scene, res["position"], Color(0.6, 0.55, 0.5), 10, 5.0, 0.06, 0.3, n, 60.0)
+		WeaponNet.burst(res["position"], Color(0.6, 0.55, 0.5), 10, 5.0, 0.06, 0.3, n, 60.0)
 		Sfx.play_at("land", res["position"], 0.0)
 		return
 	_smash(res["position"] + n * 0.2)

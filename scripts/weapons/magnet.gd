@@ -35,7 +35,7 @@ func _physics_process(delta: float) -> void:
 	_ring.rotate_y(6.0 * delta)
 	_ring_mat.emission_energy_multiplier = 2.0 + sin(life * 12.0) * 1.0
 	if life <= 0.0:
-		Mk.burst(get_tree().current_scene, global_position, Color(1.0, 0.3, 0.25), 8, 4.0, 0.05, 0.3)
+		WeaponNet.burst(global_position, Color(1.0, 0.3, 0.25), 8, 4.0, 0.05, 0.3)
 		queue_free()
 		return
 	if attached:

@@ -80,10 +80,11 @@ func _build_visual(bm: StandardMaterial3D, hm: StandardMaterial3D) -> void:
 
 func _on_step(_side: int) -> void:
 	snd("step", -6.0, "land")
-	if player != null and is_instance_valid(player):
-		var d := player.global_position.distance_to(global_position)
+	var lp: Node = Game.player   # every peer shakes its own camera
+	if lp != null and is_instance_valid(lp):
+		var d: float = lp.global_position.distance_to(global_position)
 		if d < 10.0:
-			player.add_trauma(0.04 * (1.0 - d / 10.0) * size_mult)
+			lp.add_trauma(0.04 * (1.0 - d / 10.0) * size_mult)
 
 func _ai(delta: float, to_p: Vector3, dist: float) -> Vector3:
 	_slam_cd -= delta
@@ -140,16 +141,19 @@ func _ai(delta: float, to_p: Vector3, dist: float) -> Vector3:
 
 func _slam() -> void:
 	_slam_cd = randf_range(4.0, 6.0)
+	EnemyNet.shockwave({"damage": dmg(SHOCK_DAMAGE), "position": global_position + Vector3.UP * 0.05})
+	EnemyNet.event(self, "_slam_fx")
+	_slam_fx()
+
+## Slam feedback on every peer (each shakes its own player's camera).
+func _slam_fx() -> void:
 	_impact = 1.0
-	var sw: Node3D = SHOCKWAVE.new()
-	sw.damage = dmg(SHOCK_DAMAGE)
-	sw.position = global_position + Vector3.UP * 0.05
-	get_tree().current_scene.add_child(sw)
 	Sfx.play_at("brute_slam", global_position, 4.0)
 	Mk.burst(get_tree().current_scene, global_position + Vector3.UP * 0.2, Color(0.8, 0.7, 0.6), 30, 10.0, 0.15, 0.5, Vector3.UP, 80.0)
-	if player != null:
-		var d := player.global_position.distance_to(global_position)
-		player.add_trauma(clampf(1.0 - d / 30.0, 0.0, 1.0) * 0.5)
+	var lp: Node = Game.player
+	if lp != null and is_instance_valid(lp):
+		var d: float = lp.global_position.distance_to(global_position)
+		lp.add_trauma(clampf(1.0 - d / 30.0, 0.0, 1.0) * 0.5)
 
 func _animate(delta: float) -> void:
 	if rig == null:
@@ -219,3 +223,10 @@ func is_parryable() -> bool:
 func parried(dir: Vector3) -> void:
 	visual.position.y = 0.0
 	super.parried(dir)
+
+# ---------------------------------------------------------------- LAN co-op (0.4.0)
+func snd(kind: String, volume_db := 0.0, fallback := "") -> void:
+	EnemyNet.snd(self, kind, volume_db, fallback)
+
+func _net_snd(kind: String, volume_db: float, fallback: String) -> void:
+	EnemyNet.play_snd(self, kind, volume_db, fallback)

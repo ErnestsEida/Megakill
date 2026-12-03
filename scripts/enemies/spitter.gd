@@ -112,17 +112,20 @@ func _shoot() -> void:
 	var target := player.global_position + Vector3.UP * 1.0
 	var t := from.distance_to(target) / Tuning.projectile_speed
 	target += player.velocity * t * 0.5
-	var p: Node3D = PROJECTILE.new()
-	p.velocity = (target - from).normalized() * Tuning.projectile_speed
-	p.damage = dmg(DAMAGE)
-	p.position = from
-	get_tree().current_scene.add_child(p)
+	EnemyNet.projectile({"velocity": (target - from).normalized() * Tuning.projectile_speed,
+		"damage": dmg(DAMAGE), "position": from})
 	_spit_t = 0.0
+	EnemyNet.event(self, "_net_spit")
 	snd("attack", 0.0, "enemy_shoot")
+
+func _net_spit() -> void:
+	_spit_t = 0.0
 
 func _animate(delta: float) -> void:
 	if rig == null:
 		return
+	if net_puppet:
+		_spit_t += delta
 	var spd := Vector2(velocity.x, velocity.z).length()
 	rig.begin()
 	rig.walk(delta, spd, Tuning.spitter_speed, 0.8)
@@ -156,3 +159,10 @@ func _animate(delta: float) -> void:
 	rig.apply(delta)
 	_sac.scale = Vector3.ONE * sac
 	_sac_mat.emission_energy_multiplier = 0.8 + _windup_glow * 4.0
+
+# ---------------------------------------------------------------- LAN co-op (0.4.0)
+func snd(kind: String, volume_db := 0.0, fallback := "") -> void:
+	EnemyNet.snd(self, kind, volume_db, fallback)
+
+func _net_snd(kind: String, volume_db: float, fallback: String) -> void:
+	EnemyNet.play_snd(self, kind, volume_db, fallback)

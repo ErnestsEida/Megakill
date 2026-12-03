@@ -420,6 +420,8 @@ func _attach() -> void:
 		"enemy_light":
 			grapple_state = "pull_enemy"
 			_pull_time = 0.0
+			if Net.is_puppet(_hook_enemy):
+				_net_pull_puppet(_hook_enemy)
 			Sfx.play("grapple_hit" if Sfx.has_sound("grapple_hit") else "hit", -2.0)
 			Sfx.play("grapple_pull" if Sfx.has_sound("grapple_pull") else "dash", -6.0)
 			Events.style_event.emit("HOOKED", 40.0)
@@ -431,12 +433,27 @@ func _attach() -> void:
 		"world":
 			grapple_state = "pull_player"
 			player.start_grapple_pull(_hook_target, null)
-			Mk.burst(get_tree().current_scene, _hook_target, Color(1.0, 0.8, 0.5), 6, 4.0, 0.04, 0.25)
+			WeaponNet.burst(_hook_target, Color(1.0, 0.8, 0.5), 6, 4.0, 0.04, 0.25)
 			Sfx.play("grapple_hit" if Sfx.has_sound("grapple_hit") else "land", -4.0)
 			Sfx.play("grapple_pull" if Sfx.has_sound("grapple_pull") else "dash", -4.0)
 		_:
 			grapple_state = "retract"
 			Sfx.play("grapple_miss" if Sfx.has_sound("grapple_miss") else "swap", -6.0)
+
+## Co-op: a client can't move a puppet enemy itself; ask the host with one knockback impulse whose
+## (decaying) travel lands the enemy just in front of us, plus a stagger.
+func _net_pull_puppet(e: Node) -> void:
+	var dest := player.global_position + Vector3(player.aim_forward().x, 0, player.aim_forward().z).normalized() * 2.4
+	var to: Vector3 = dest - e.global_position
+	var decay := 30.0 if e.flying else 25.0
+	var v := sqrt(2.0 * decay * maxf(to.length(), 0.1)) / maxf(e.knock_scale(), 0.05)
+	var dir := to.normalized()
+	if not e.flying:
+		dir = Vector3(dir.x, 0.0, dir.z).normalized()
+		v *= 1.0 if absf(to.y) < 1.0 else 1.1
+	e.knockback(dir * minf(v, 60.0) + (Vector3.UP * 3.0 if not e.flying else Vector3.ZERO))
+	Net.request_call(e, "_set_state", ["stagger"])
+	_release_grapple()
 
 func _release_grapple() -> void:
 	if player.grapple_active:
@@ -519,7 +536,7 @@ func _on_parry(kind: String) -> void:
 	player.kick_camera(4.0)
 	Game.hitstop(Tuning.hitstop_parry)
 	Sfx.play("parry", 2.0, 0.0)
-	Mk.flash_light(get_tree().current_scene, player.camera.global_position + player.aim_forward() * 1.5, Color(1, 1, 0.6), 6.0, 6.0, 0.15)
+	WeaponNet.flash(player.camera.global_position + player.aim_forward() * 1.5, Color(1, 1, 0.6), 6.0, 6.0, 0.15)
 	Events.parried.emit(kind)
 	Events.player_punched.emit("feedbacker", true)
 
@@ -548,7 +565,7 @@ func _projectile_boost() -> void:
 						per_enemy[e] = [0.0, end, dir]
 					per_enemy[e][0] += BOOST_PELLET_DAMAGE
 		if i % 2 == 0:
-			Mk.tracer(scene, eye + fwd * 0.6 + cam_basis.y * -0.15, end, Color(1.0, 0.95, 0.5), 0.05, 0.12)
+			WeaponNet.tracer(eye + fwd * 0.6 + cam_basis.y * -0.15, end, Color(1.0, 0.95, 0.5), 0.05, 0.12)
 	for e in per_enemy:
 		if not is_instance_valid(e) or e.dead:
 			continue
@@ -557,7 +574,7 @@ func _projectile_boost() -> void:
 		e.knockback(d * (10.0 + total * 4.0) + Vector3.UP * 4.0)
 		e.take_damage({"amount": total, "point": per_enemy[e][1], "dir": d, "source": "shotgun",
 			"stagger": true, "boost": true, "airborne": player.is_airborne()})
-	Mk.flash_light(scene, eye + fwd * 1.2, Color(1.0, 0.9, 0.4), 8.0, 8.0, 0.12)
+	WeaponNet.flash(eye + fwd * 1.2, Color(1.0, 0.9, 0.4), 8.0, 8.0, 0.12)
 	Sfx.play("boost_punch" if Sfx.has_sound("boost_punch") else "shotgun", 2.0, 0.02)
 	player.add_trauma(0.45)
 	player.kick_camera(3.0)
@@ -587,7 +604,10 @@ func _knuckle_impact() -> void:
 		var falloff := 1.0 - clampf(d / KNUCKLE_RADIUS, 0.0, 1.0) * 0.5
 		# guard break (Shieldbearer and anything else exposing a guard timer)
 		if "_shield_down" in e:
-			e._shield_down = maxf(e._shield_down, 2.5)
+			if Net.is_puppet(e):
+				Net.request_call(e, "set", ["_shield_down", 2.5])
+			else:
+				e._shield_down = maxf(e._shield_down, 2.5)
 		var flat := Vector3(fwd.x, 0, fwd.z).normalized()
 		e.knockback(flat * 9.0 * falloff + Vector3.UP * 14.0 * falloff)
 		e.take_damage({"amount": KNUCKLE_DAMAGE * falloff, "point": c, "dir": fwd, "source": "knuckle",
@@ -595,7 +615,9 @@ func _knuckle_impact() -> void:
 	# the blast wave also erases enemy projectiles (no reflect, no heal)
 	for p in get_tree().get_nodes_in_group("enemy_projectile"):
 		if is_instance_valid(p) and p.global_position.distance_to(center) < KNUCKLE_RADIUS + 0.5:
-			Mk.burst(scene, p.global_position, Color(1.0, 0.5, 0.2), 8, 5.0, 0.05, 0.25)
+			WeaponNet.burst(p.global_position, Color(1.0, 0.5, 0.2), 8, 5.0, 0.05, 0.25)
+			if Net.is_puppet(p) and p.has_method("net_erase"):
+				Net.request_call(p, "net_erase")
 			p.queue_free()
 	_blast_fx(center)
 	player.add_impulse(-fwd * 6.0 + Vector3.UP * (2.0 if not player.is_on_floor() else 0.0))
@@ -633,5 +655,5 @@ func _blast_fx(pos: Vector3) -> void:
 	tw.tween_property(ring, "scale", Vector3.ONE * KNUCKLE_RADIUS, 0.18).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_property(m, "albedo_color:a", 0.0, 0.3)
 	tw.tween_callback(ring.queue_free)
-	Mk.burst(scene, pos, Color(1.0, 0.55, 0.2), 22, 9.0, 0.08, 0.4, player.aim_forward(), 70.0, -5.0)
-	Mk.flash_light(scene, pos, Color(1.0, 0.5, 0.2), 6.0, 7.0, 0.15)
+	WeaponNet.burst(pos, Color(1.0, 0.55, 0.2), 22, 9.0, 0.08, 0.4, player.aim_forward(), 70.0, -5.0)
+	WeaponNet.flash(pos, Color(1.0, 0.5, 0.2), 6.0, 7.0, 0.15)

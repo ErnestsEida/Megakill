@@ -155,7 +155,7 @@ func _ai(delta: float, _to_p: Vector3, _dist: float) -> Vector3:
 			if _cooldown <= 0.0 and _has_los():
 				_set_state("charge_windup")
 				if Sfx.has_sound("laser_charge"):
-					Sfx.play_at("laser_charge", _eye(), 0.0)
+					EnemyNet.sound_at("laser_charge", _eye(), 0.0)
 				else:
 					snd("windup", 0.0, "windup")
 		"charge_windup":
@@ -165,7 +165,7 @@ func _ai(delta: float, _to_p: Vector3, _dist: float) -> Vector3:
 				_set_state("fire")
 				_tick = 0.0
 				if Sfx.has_sound("laser_beam"):
-					Sfx.play_at("laser_beam", _eye(), 2.0)
+					EnemyNet.sound_at("laser_beam", _eye(), 2.0)
 				else:
 					snd("attack", 2.0, "charge_shot")
 		"fire":
@@ -191,15 +191,14 @@ func _beam_end() -> Vector3:
 	return res["position"] if not res.is_empty() else to
 
 func _beam_hit() -> void:
-	if player == null or player.dead:
-		return
 	var from := _eye() + _aim * 0.9 * size_mult
 	var to := _beam_end()
-	var a := player.global_position + Vector3.UP * 0.3
-	var b := player.global_position + Vector3.UP * 1.6
-	var c := Geometry3D.get_closest_points_between_segments(from, to, a, b)
-	if c[0].distance_to(c[1]) < 0.55 + 0.15 * size_mult:
-		hurt_player(BEAM_DAMAGE, enemy_id)
+	for pl in EnemyNet.players_alive():   # co-op: the beam burns anyone standing in it (host decides)
+		var a: Vector3 = pl.global_position + Vector3.UP * 0.3
+		var b: Vector3 = pl.global_position + Vector3.UP * 1.6
+		var c := Geometry3D.get_closest_points_between_segments(from, to, a, b)
+		if c[0].distance_to(c[1]) < 0.55 + 0.15 * size_mult:
+			EnemyNet.hurt(self, pl, BEAM_DAMAGE, enemy_id)
 	Mk.burst(get_tree().current_scene, to, Color(1.0, 0.4, 0.2), 4, 4.0, 0.05, 0.25, -_aim, 60.0, -5.0)
 
 ## Armored shell: only the core (head hitbox) takes full damage. Explosions get through partly.
@@ -215,8 +214,23 @@ func take_damage(info: Dictionary) -> void:
 			Mk.burst(get_tree().current_scene, i.get("point", global_position + Vector3.UP), Color(1, 0.85, 0.5), 5, 5.0, 0.04, 0.2, -Vector3(i.get("dir", Vector3.UP)), 50.0)
 	super.take_damage(i)
 
+var _net_aim := Vector3.ZERO
+
+## Co-op puppet: aim from the host.
+func net_extra(d: Dictionary) -> void:
+	EnemyNet.apply_target(self, d)
+	if d.has("aim"):
+		_net_aim = d["aim"]
+
 func _process(delta: float) -> void:
 	super._process(delta)
+	if net_puppet:
+		if _net_aim != Vector3.ZERO:
+			_aim = _aim.slerp(_net_aim.normalized(), minf(1.0, delta * 12.0)).normalized()
+		if state == "deploy":
+			_rise = clampf(state_time / DEPLOY, 0.0, 1.0)
+	else:
+		EnemyNet.host_sync(self, delta, {"aim": _aim.snapped(Vector3.ONE * 0.02)})
 	var show := not dead and (state == "fire" or state == "charge_windup")
 	_beam.visible = show
 	if show:
@@ -265,4 +279,11 @@ func _animate(delta: float) -> void:
 
 func _on_death(_info: Dictionary) -> void:
 	_beam.visible = false
-	Explosion.explode.call_deferred(_eye(), 2.5 * size_mult, 0.5, 0.0, 6.0, enemy_id, Color(1.0, 0.3, 0.1))
+	EnemyNet.explode_deferred(_eye(), 2.5 * size_mult, 0.5, 0.0, 6.0, enemy_id, Color(1.0, 0.3, 0.1))
+
+# ---------------------------------------------------------------- LAN co-op (0.4.0)
+func snd(kind: String, volume_db := 0.0, fallback := "") -> void:
+	EnemyNet.snd(self, kind, volume_db, fallback)
+
+func _net_snd(kind: String, volume_db: float, fallback: String) -> void:
+	EnemyNet.play_snd(self, kind, volume_db, fallback)

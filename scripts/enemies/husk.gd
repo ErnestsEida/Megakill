@@ -136,3 +136,10 @@ func _animate(delta: float) -> void:
 ## Parryable for the last part of the windup and the start of the lunge.
 func is_parryable() -> bool:
 	return (state == "windup" and state_time > atk(WINDUP) * 0.4) or (state == "lunge" and not _hit_done)
+
+# ---------------------------------------------------------------- LAN co-op (0.4.0)
+func snd(kind: String, volume_db := 0.0, fallback := "") -> void:
+	EnemyNet.snd(self, kind, volume_db, fallback)
+
+func _net_snd(kind: String, volume_db: float, fallback: String) -> void:
+	EnemyNet.play_snd(self, kind, volume_db, fallback)

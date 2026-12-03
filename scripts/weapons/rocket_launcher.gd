@@ -168,6 +168,7 @@ func _fire() -> void:
 	r.velocity = (target - start).normalized() * ROCKET.SPEED
 	r.position = start
 	scene().add_child(r)
+	WeaponNet.mirror(r, "res://scripts/weapons/rocket.gd")
 	if freezing:
 		r.call_deferred("set_frozen", true)
 
@@ -195,5 +196,6 @@ func _fire_ball(power: float) -> void:
 	b.damage = lerpf(3.0, 7.0, power) * (1.0 + 0.3 * WeaponUpgrades.lv("rk_payload"))
 	b.position = eye() + dir * 0.8 + Vector3.DOWN * 0.15
 	scene().add_child(b)
+	WeaponNet.mirror(b, "res://scripts/weapons/cannonball.gd")
 	# recoil push (lets you cannon-jump a little)
 	player.add_impulse(-dir * (4.0 + power * 6.0))

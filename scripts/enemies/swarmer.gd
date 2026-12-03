@@ -45,8 +45,8 @@ func _ready() -> void:
 		_spawn_pack.call_deferred()
 
 func _spawn_pack() -> void:
-	if dead or not is_inside_tree():
-		return
+	if dead or not is_inside_tree() or net_puppet or not EnemyNet.authority():
+		return   # co-op: the host spawns the pack; mates replicate like any enemy
 	var mods: Array = []
 	for m in elite_mods:
 		if m != "splitting":
@@ -110,7 +110,7 @@ func _ai(delta: float, to_p: Vector3, dist: float) -> Vector3:
 	if _buzz_t <= 0.0:
 		_buzz_t = randf_range(2.0, 4.0)
 		if Sfx.has_sound("swarm_buzz"):
-			Sfx.play_at("swarm_buzz", global_position, -12.0)
+			EnemyNet.sound_at("swarm_buzz", global_position, -12.0)
 		else:
 			snd("idle", -12.0)
 	var target_p := player.global_position + Vector3.UP * 1.0
@@ -188,3 +188,10 @@ func _animate(delta: float) -> void:
 	# lean into horizontal motion
 	var v := global_basis.inverse() * velocity
 	visual.rotation_degrees = Vector3(clampf(v.z * 2.0, -25, 25), 0, clampf(-v.x * 2.0, -25, 25))
+
+# ---------------------------------------------------------------- LAN co-op (0.4.0)
+func snd(kind: String, volume_db := 0.0, fallback := "") -> void:
+	EnemyNet.snd(self, kind, volume_db, fallback)
+
+func _net_snd(kind: String, volume_db: float, fallback: String) -> void:
+	EnemyNet.play_snd(self, kind, volume_db, fallback)

@@ -133,23 +133,27 @@ func _fire() -> void:
 	var from := _muzzle.global_position
 	var target := player.global_position + Vector3.UP * 1.0 + player.velocity * 0.12
 	var spread := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.25
-	var b: Node3D = PROJECTILE.new()
-	b.velocity = ((target + spread) - from).normalized() * BOLT_SPEED
-	b.damage = dmg(BOLT_DAMAGE)
-	b.radius = 0.15
-	b.color = Color(1.0, 0.55, 0.1)
-	b.position = from
-	get_tree().current_scene.add_child(b)
+	EnemyNet.projectile({"velocity": ((target + spread) - from).normalized() * BOLT_SPEED,
+		"damage": dmg(BOLT_DAMAGE), "radius": 0.15, "color": Color(1.0, 0.55, 0.1), "position": from})
+	EnemyNet.event(self, "_net_fire_fx")
+	_net_fire_fx()
+
+func _net_fire_fx() -> void:
 	_recoil = 1.0
-	Mk.flash_light(get_tree().current_scene, from, Color(1.0, 0.6, 0.2), 3.0, 4.0, 0.06)
+	Mk.flash_light(get_tree().current_scene, _muzzle.global_position, Color(1.0, 0.6, 0.2), 3.0, 4.0, 0.06)
 	snd("attack", -2.0, "drone_shoot")
 
 func take_damage(info: Dictionary) -> void:
 	super.take_damage(info)
 	_strafe *= -1.0
 
+## Co-op puppet: the host's current target (the laser sight points at them).
+func net_extra(d: Dictionary) -> void:
+	EnemyNet.apply_target(self, d)
+
 func _process(delta: float) -> void:
 	super._process(delta)
+	EnemyNet.host_sync(self, delta)
 	# laser sight while aiming / bursting
 	var show := (state == "aim_windup" or state == "burst") and not dead and player != null
 	_sight.visible = show
@@ -199,3 +203,10 @@ func _animate(delta: float) -> void:
 func _on_death(_info: Dictionary) -> void:
 	if _sight:
 		_sight.visible = false
+
+# ---------------------------------------------------------------- LAN co-op (0.4.0)
+func snd(kind: String, volume_db := 0.0, fallback := "") -> void:
+	EnemyNet.snd(self, kind, volume_db, fallback)
+
+func _net_snd(kind: String, volume_db: float, fallback: String) -> void:
+	EnemyNet.play_snd(self, kind, volume_db, fallback)

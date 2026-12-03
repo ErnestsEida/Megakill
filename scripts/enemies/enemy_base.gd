@@ -65,6 +65,15 @@ var _shield_mesh: MeshInstance3D
 var _tag: Label3D
 var _alive_time := 0.0
 
+# --- LAN co-op (0.4.0): the host simulates; clients run PUPPETS (no AI) from 20 Hz snapshots.
+var net_puppet := false        # true on clients (set from meta "net_puppet" before _ready)
+var _net_buf: Array = []       # [[recv_s, pos, yaw, vel], ...]
+var _net_last_local_hit := -10.0
+var _net_snap_t := 0.0
+var _retarget_t := 0.0
+const NET_SNAP_RATE := 0.05
+const NET_DELAY := 0.1
+
 func _ready() -> void:
 	add_to_group("enemy")
 	collision_layer = Mk.LAYER_ENEMY
@@ -78,6 +87,7 @@ func _ready() -> void:
 	max_hp *= Tuning.enemy_hp_mult
 	hp = max_hp
 	player = Game.player
+	net_puppet = bool(get_meta("net_puppet", false))
 
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
@@ -118,6 +128,17 @@ func _ready() -> void:
 	Sfx.play_at("spawn", global_position + Vector3.UP, -4.0)
 	snd("alert", -2.0)
 	Mk.burst(get_tree().current_scene, global_position + Vector3.UP, Color(1.0, 0.4, 0.1), 20, 6.0, 0.1, 0.5, Vector3.UP, 180.0, 0.0)
+	if Net.is_online():
+		if Net.is_host():
+			Net.announce_enemy.call_deferred(self)   # deferred: spawners set is_boss etc. right after add_child
+		elif not net_puppet:
+			# an enemy created locally on a client (e.g. a pack mate spawned by a puppet's _ready):
+			# the host spawns the real one, so this stray copy must disappear
+			dead = true
+			remove_from_group("enemy")
+			visible = false
+			set_physics_process(false)
+			queue_free.call_deferred()
 
 func _build_hitboxes() -> void:
 	_add_hitbox(false, CapsuleShape3D.new(), Vector3(0, (body_height - head_radius * 2.0) * 0.5, 0))
@@ -173,6 +194,8 @@ func atk(t: float) -> float:
 
 ## Melee/contact hit on the player. Handles elite damage + vampiric.
 func hurt_player(amount: float, source := "") -> void:
+	if net_puppet:
+		return
 	if player == null or player.dead:
 		return
 	var before := player.hp
@@ -181,6 +204,8 @@ func hurt_player(amount: float, source := "") -> void:
 		heal_self((before - player.hp) * 0.02 * max_hp)
 
 func heal_self(amount: float) -> void:
+	if net_puppet:
+		return
 	hp = minf(max_hp, hp + amount)
 
 ## Plays "<enemy_id>_<kind>" at the enemy (if that sound exists), else `fallback`.
@@ -201,8 +226,15 @@ func current_speed_mult() -> float:
 func _physics_process(delta: float) -> void:
 	if dead:
 		return
-	if player == null or not is_instance_valid(player):
-		player = Game.player
+	if net_puppet:
+		_puppet_physics(delta)
+		return
+	_retarget_t -= delta
+	if player == null or not is_instance_valid(player) or player.dead or _retarget_t <= 0.0:
+		_retarget_t = 1.0
+		var t := pick_target()
+		if t != null:
+			player = t
 		if player == null:
 			return
 	state_time += delta
@@ -244,6 +276,11 @@ func _physics_process(delta: float) -> void:
 
 	if global_position.y < -30.0:
 		die({"source": "void"})
+	elif Net.is_online():
+		_net_snap_t -= delta
+		if _net_snap_t <= 0.0:
+			_net_snap_t = NET_SNAP_RATE
+			_net_queue_snapshot()
 
 ## Override to stop turning toward the player (e.g. during a lunge).
 func _should_face_player() -> bool:
@@ -307,8 +344,11 @@ func _set_state(s: String) -> void:
 func take_damage(info: Dictionary) -> void:
 	if dead:
 		return
+	if net_puppet:
+		_puppet_take_damage(info)
+		return
 	var amount: float = info.get("amount", 1.0)
-	if is_player_source(info.get("source", "")):
+	if is_player_source(info.get("source", "")) and not info.get("premultiplied", false):
 		amount *= Tuning.player_damage_mult
 		if Tuning.lifesteal > 0.0 and player != null:
 			player.heal(amount * Tuning.lifesteal * 10.0)
@@ -329,6 +369,8 @@ func take_damage(info: Dictionary) -> void:
 			return
 	hp -= amount
 	info["final"] = amount
+	if Net.is_online():
+		Net.send_enemy_hit(self, info, int(info.get("peer", 0)))
 	_flash = 1.0
 	if rig:
 		rig.flinch(dir, minf(1.0, amount / maxf(max_hp * 0.3, 0.1)))
@@ -359,6 +401,9 @@ static func is_player_source(src: String) -> bool:
 	return src not in ENEMY_SOURCES
 
 func knockback(v: Vector3) -> void:
+	if net_puppet:
+		Net.request_knockback(self, v)
+		return
 	_knock += v * knock_scale()
 
 ## Heavy enemies resist knockback.
@@ -378,6 +423,11 @@ func die(info: Dictionary) -> void:
 		return
 	dead = true
 	remove_from_group("enemy")
+	if Net.is_online() and not net_puppet:
+		if not info.has("peer"):
+			info["peer"] = Net.local_id() if is_player_source(info.get("source", "")) else 0
+		Net.send_enemy_death(self, info)
+	info["local"] = int(info.get("peer", Net.local_id())) == Net.local_id()
 	var scene := get_tree().current_scene
 	var center := global_position + Vector3.UP * body_height * 0.5
 	if info.get("source", "") != "void":
@@ -394,8 +444,10 @@ func die(info: Dictionary) -> void:
 	Events.enemy_killed.emit(self, info)
 	if is_boss:
 		Events.boss_defeated.emit(self)
-	_on_death(info)
-	Elites.on_death(self, info)
+	if not net_puppet:
+		# death effects that hurt / spawn things are host-side (phase 2 replicates their visuals)
+		_on_death(info)
+		Elites.on_death(self, info)
 	queue_free()
 
 ## Override for death effects (e.g. drone explosion).
@@ -424,3 +476,134 @@ func _spawn_gibs(scene: Node, center: Vector3, dir: Vector3) -> void:
 		tw.tween_interval(2.5)
 		tw.tween_property(gib_mesh, "scale", Vector3.ONE * 0.01, 0.5)
 		tw.tween_callback(rb.queue_free)
+
+# ================================================================== LAN co-op
+## Host: choose who to chase among all living players (sticky: only switch if someone is much closer).
+func pick_target() -> Player:
+	var best: Player = null
+	var best_d := INF
+	for p in Game.players:
+		if not is_instance_valid(p) or p.dead:
+			continue
+		var d: float = p.global_position.distance_to(global_position)
+		if p == player:
+			d *= 0.7
+		if d < best_d:
+			best_d = d
+			best = p
+	if best == null and Game.player != null and is_instance_valid(Game.player):
+		best = Game.player
+	return best
+
+## Host: this enemy's snapshot row is gathered by NetSession (13 floats + state string).
+func net_snapshot_row() -> Array:
+	return [float(Net.net_id_of(self)), global_position.x, global_position.y, global_position.z, rotation.y,
+		velocity.x, velocity.y, velocity.z, state_time, hp, max_hp, _windup_glow, shield_hp]
+
+func _net_queue_snapshot() -> void:
+	var s := Net.session()
+	if s:
+		s.queue_enemy(self)
+
+## Client: snapshot from the host.
+func net_push_snapshot(f: PackedFloat32Array, st: String) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	_net_buf.append([now, Vector3(f[1], f[2], f[3]), f[4], Vector3(f[5], f[6], f[7])])
+	while _net_buf.size() > 20:
+		_net_buf.pop_front()
+	if st != state:
+		state = st
+	state_time = f[8]
+	# keep a locally predicted lower hp for a moment after our own hits
+	if now - _net_last_local_hit > 0.3 or f[9] < hp:
+		hp = f[9]
+	max_hp = f[10]
+	_windup_glow = f[11]
+	shield_hp = f[12]
+
+func _puppet_physics(delta: float) -> void:
+	state_time += delta
+	if _net_buf.is_empty():
+		return
+	var t := Time.get_ticks_msec() / 1000.0 - NET_DELAY
+	var n := _net_buf.size()
+	var pos: Vector3 = _net_buf[-1][1]
+	var yaw: float = _net_buf[-1][2]
+	var vel: Vector3 = _net_buf[-1][3]
+	if t <= _net_buf[0][0]:
+		pos = _net_buf[0][1]
+		yaw = _net_buf[0][2]
+	else:
+		for i in range(n - 1, -1, -1):
+			if _net_buf[i][0] <= t:
+				if i == n - 1:
+					var dt := minf(t - _net_buf[i][0], 0.15)
+					pos = _net_buf[i][1] + _net_buf[i][3] * dt
+					yaw = _net_buf[i][2]
+					vel = _net_buf[i][3]
+				else:
+					var a: Array = _net_buf[i]
+					var b: Array = _net_buf[i + 1]
+					var k := clampf((t - a[0]) / maxf(b[0] - a[0], 0.001), 0.0, 1.0)
+					pos = (a[1] as Vector3).lerp(b[1], k)
+					if (a[1] as Vector3).distance_to(b[1]) > 10.0:
+						pos = b[1]   # teleport (phantom blink, rescue) snaps
+					yaw = lerp_angle(a[2], b[2], k)
+					vel = (a[3] as Vector3).lerp(b[3], k)
+				break
+	global_position = pos
+	rotation.y = yaw
+	velocity = vel
+	if player == null or not is_instance_valid(player):
+		player = Game.player
+
+## Client-side hit on a puppet: instant local feedback, the host applies the real damage.
+func _puppet_take_damage(info: Dictionary) -> void:
+	var src: String = info.get("source", "")
+	if not is_player_source(src) or info.get("net_remote", false):
+		return   # enemy-made damage (explosions etc.) is simulated on the host only
+	var amount: float = info.get("amount", 1.0)
+	if not info.get("premultiplied", false):
+		amount *= Tuning.player_damage_mult
+		if Tuning.lifesteal > 0.0 and Game.player != null:
+			Game.player.heal(amount * Tuning.lifesteal * 10.0)
+	var sent := info.duplicate()
+	sent["amount"] = amount
+	Net.request_damage(self, sent)
+	# local prediction + feedback
+	var predicted := amount * damage_taken_mult
+	if shield_hp > 0.0:
+		var absorbed := minf(shield_hp, predicted)
+		shield_hp -= absorbed
+		predicted -= absorbed
+	_net_last_local_hit = Time.get_ticks_msec() / 1000.0
+	hp = maxf(0.01, hp - predicted)
+	info["final"] = predicted
+	info["peer"] = Net.local_id()
+	_net_hit_fx(info, predicted, true)
+	Events.enemy_hit.emit(self, info)
+
+## Client: someone else's hit (or the host's) - visuals + blood (which can heal us if we're close).
+func net_remote_hit(info: Dictionary) -> void:
+	if dead:
+		return
+	_net_hit_fx(info, float(info.get("final", info.get("amount", 1.0))), false)
+
+func _net_hit_fx(info: Dictionary, amount: float, own: bool) -> void:
+	var point: Vector3 = info.get("point", global_position + Vector3.UP)
+	var dir: Vector3 = info.get("dir", Vector3.UP)
+	_since_hit = 0.0
+	if amount <= 0.0:
+		return
+	_flash = 1.0
+	if rig:
+		rig.flinch(dir, minf(1.0, amount / maxf(max_hp * 0.3, 0.1)))
+	BLOOD.spawn(get_tree().current_scene, point, (-dir + Vector3.UP * 0.5).normalized(),
+		0.0 if sandy else amount * Tuning.blood_heal_per_damage, int(clampf(amount * 12.0, 8.0, 40.0)))
+	if own:
+		if info.get("head", false):
+			Sfx.play("headshot", -2.0, 0.05, Game.combo_pitch)
+		else:
+			Sfx.play("hit", -4.0, 0.05, Game.combo_pitch)
+	else:
+		Sfx.play_at("hit", point, -8.0)

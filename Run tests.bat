@@ -15,6 +15,8 @@ call :one feel %R%
 call :one bosses %R%
 call :one maps3 --map=res://scripts/tests/empty_map.gd --no-rounds
 call :one stress --map=res://scripts/maps/foundry.gd
+call :one lobby %R%
+call :one avatar %R%
 call :one run
 call :one meta
 call :one menus

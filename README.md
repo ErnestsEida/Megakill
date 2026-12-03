@@ -1,4 +1,6 @@
-# REDLINE — Alpha 0.3.0
+# REDLINE — Alpha 0.4.0
+
+> The project was called **Megakill** until 2026-12-02 and is now **REDLINE**. Older builds in `exports/` keep the old name.
 
 Fast arena FPS built with **Godot 4.7.2** (GDScript). It's greybox only: the early alphas answer "do moving and killing feel good?"
 
@@ -6,6 +8,15 @@ Fast arena FPS built with **Godot 4.7.2** (GDScript). It's greybox only: the ear
 - **`Play latest.bat`**: runs the newest exported build. Every version is kept in `exports/vX.Y.Z/` with its notes.
 - **`Open in Godot.bat`**: opens the project in the bundled Godot editor (`tools/godot/`). Press **F5** in the editor to play.
 - **`Run from source.bat`**: runs the game from source without opening the editor.
+
+## LAN co-op (up to 4 players)
+1. Everyone on the same network: main menu → **MULTIPLAYER**, set your name and colour.
+2. One player picks **HOST** (choose difficulty) → **CREATE LOBBY**.
+3. The others pick **JOIN**: the game appears in the LAN list automatically (or type the host's IP, shown in the lobby).
+4. Clients press **READY**, the host presses **START**.
+- Allow REDLINE through your firewall: UDP **24565** (game) and **24566** (LAN discovery).
+- The host runs the world (enemies, rounds, bosses, shop stock); your own movement and shooting are local, so there's no input lag.
+- Co-op rules: enemies scale with player count; at 0 HP you're **downed** — a teammate revives you by standing next to you for 3 s; the run ends when everyone is down. Everyone picks their own upgrade card; each player has their own Blood Market wallet; the portal starts a 10 s countdown when the first player enters, then everyone travels together. No friendly fire (rocket jumps still work).
 
 ## How a run works
 Main menu → **Play** (pick a difficulty), **Daily Run** (same seed for everyone today) or **Practice** (Tab = spawn panel). You fight endless **rounds** of enemies on a map that reshapes between rounds.

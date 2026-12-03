@@ -189,7 +189,7 @@ func apply_hit(res: Dictionary, dir: Vector3, damage: float, source: String, sta
 			e.take_damage({"amount": amount, "point": point, "dir": dir, "head": head,
 				"source": source, "stagger": stagger, "airborne": player.is_airborne()})
 	else:
-		Mk.burst(scene(), point, Color(1.0, 0.8, 0.5), 6, 5.0, 0.04, 0.25, normal, 40.0)
+		WeaponNet.burst(point, Color(1.0, 0.8, 0.5), 6, 5.0, 0.04, 0.25, normal, 40.0)
 
 func muzzle_pos() -> Vector3:
 	return muzzle.global_position if muzzle else eye()
@@ -200,7 +200,7 @@ func fire_flash(light_energy := 3.0, rng := 5.0) -> void:
 		flash.visible = true
 		flash.rotation.z = randf() * TAU
 		flash.scale = Vector3.ONE * randf_range(0.85, 1.25)
-	Mk.flash_light(scene(), muzzle_pos(), flash_color, light_energy, rng, 0.07)
+	WeaponNet.flash(muzzle_pos(), flash_color, light_energy, rng, 0.07)
 
 func update_flash(delta: float) -> void:
 	if _flash_t > 0.0:

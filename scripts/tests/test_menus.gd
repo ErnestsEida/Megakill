@@ -55,7 +55,7 @@ func _test_main_menu() -> void:
 			"Title", "SettingsPanel", "ControlsPanel", "DifficultyPanel", "ScoresPanel"]:
 		_check("main menu has " + n, mm.find_child(n, true, false) != null)
 	var title: Label = mm.find_child("Title", true, false)
-	_check("title says MEGAKILL", title != null and title.text == "MEGAKILL")
+	_check("title says REDLINE", title != null and title.text == "REDLINE")
 	var play: Button = mm.find_child("PlayButton", true, false)
 	_check("play button has focus for keyboard nav", play != null and play.has_focus())
 	# settings / controls panels toggle

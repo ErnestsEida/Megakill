@@ -87,7 +87,7 @@ func _physics_process(delta: float) -> void:
 				"airborne": Game.player != null and Game.player.is_airborne()})
 		return
 	var n: Vector3 = res["normal"]
-	Mk.burst(get_tree().current_scene, res["position"], Color(1.0, 0.8, 0.4), 10, 6.0, 0.03, 0.2, n, 50.0)
+	WeaponNet.burst(res["position"], Color(1.0, 0.8, 0.4), 10, 6.0, 0.03, 0.2, n, 50.0)
 	if bounces_left <= 0:
 		_shatter()
 		return
@@ -98,5 +98,5 @@ func _physics_process(delta: float) -> void:
 		Sfx.play_at("ricochet", global_position, -8.0, 0.2)
 
 func _shatter() -> void:
-	Mk.burst(get_tree().current_scene, global_position, Color(0.8, 0.8, 0.85), 12, 5.0, 0.04, 0.3, Vector3.UP, 180.0)
+	WeaponNet.burst(global_position, Color(0.8, 0.8, 0.85), 12, 5.0, 0.04, 0.3, Vector3.UP, 180.0)
 	queue_free()

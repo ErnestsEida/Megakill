@@ -132,6 +132,22 @@ static func get_theme() -> Theme:
 	grab_h.bg_color = RED
 	t.set_stylebox("grabber_highlight", "VScrollBar", grab_h)
 	t.set_stylebox("grabber_pressed", "VScrollBar", grab_h)
+
+	# Text fields (lobby name / direct IP)
+	var le := _box(Color(0.07, 0.04, 0.04, 0.95), Color(0.45, 0.08, 0.05), 2, 12.0)
+	le.content_margin_top = 8.0
+	le.content_margin_bottom = 8.0
+	t.set_stylebox("normal", "LineEdit", le)
+	var le_f := _box(Color(0.1, 0.05, 0.05, 0.98), RED_HOT, 2, 12.0)
+	le_f.content_margin_top = 8.0
+	le_f.content_margin_bottom = 8.0
+	t.set_stylebox("focus", "LineEdit", le_f)
+	t.set_stylebox("read_only", "LineEdit", le)
+	t.set_color("font_color", "LineEdit", TEXT)
+	t.set_color("font_placeholder_color", "LineEdit", TEXT_DIM)
+	t.set_color("caret_color", "LineEdit", RED_HOT)
+	t.set_color("selection_color", "LineEdit", Color(RED.r, RED.g, RED.b, 0.5))
+	t.set_font_size("font_size", "LineEdit", 22)
 	_theme = t
 	return t
 

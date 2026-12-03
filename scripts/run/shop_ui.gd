@@ -30,7 +30,7 @@ func _ready() -> void:
 	_refresh()
 
 func _open() -> void:
-	get_tree().paused = true
+	NetUi.block(get_tree(), true)
 	if not Game.autotest:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
@@ -105,7 +105,7 @@ func buy(id: String) -> bool:
 			Run.second_winds += 1
 		"arms":
 			var pool := arms_pool(p)
-			var pick: String = pool[Run.rng.randi() % pool.size()]
+			var pick: String = pool[Upgrades.card_rng().randi() % pool.size()]
 			Upgrades.apply(pick, p)
 			Events.hud_message.emit("ARMS DEALER: " + str(Upgrades.def(pick).get("name", pick)).to_upper(), 2.0)
 		"upgrade":
@@ -140,7 +140,7 @@ func close() -> void:
 	if _closed or _busy:
 		return
 	_closed = true
-	get_tree().paused = false
+	NetUi.block(get_tree(), false)
 	if not Game.autotest:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	Sfx.play("ui_back", -4.0, 0.0)

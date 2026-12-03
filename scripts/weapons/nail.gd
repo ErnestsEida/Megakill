@@ -101,7 +101,7 @@ func _physics_process(delta: float) -> void:
 				life = 1.5
 				if randf() < 0.3:
 					Sfx.play_at("nail_hit", global_position, -10.0, 0.2)
-				Mk.burst(get_tree().current_scene, res["position"], Color(1.0, 0.75, 0.4), 2, 3.0, 0.025, 0.15, res["normal"], 30.0)
+				WeaponNet.burst(res["position"], Color(1.0, 0.75, 0.4), 2, 3.0, 0.025, 0.15, res["normal"], 30.0)
 				return
 	else:
 		global_position = to
